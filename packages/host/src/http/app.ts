@@ -143,7 +143,7 @@ export function createHostApp(options: {
       const body = await c.req.json().catch(() => null);
       const parsed = ConfirmRelinkRequestSchema.safeParse(body);
       if (!parsed.success) {
-        return c.json({ error: "invalid_path" as const }, 400);
+        return c.json({ error: "invalid_request" as const }, 400);
       }
 
       try {

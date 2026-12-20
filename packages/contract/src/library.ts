@@ -62,6 +62,7 @@ export type PublicLibraryListResponse = z.infer<
 >;
 
 export const LibraryErrorCodeSchema = z.enum([
+  "invalid_request",
   "invalid_path",
   "invalid_content_type",
   "data_dir_overlap",

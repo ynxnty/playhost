@@ -22,7 +22,9 @@ export async function startDropFolderWatcher(options: {
   const watcher = watchDirectory(
     dropFolder,
     () => {
-      void libraryService.scanDropFolder(dropFolder);
+      libraryService.scanDropFolder(dropFolder).catch(() => {
+        // Keep watching across transient I/O errors; next event or poll retries.
+      });
     },
     {
       debounceMs,

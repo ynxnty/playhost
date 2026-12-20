@@ -117,31 +117,65 @@ export async function createLibraryService(options?: {
     return next;
   }
 
-  function reconcileInMemory(): {
+  async function reconcileGamesSnapshot(): Promise<{
+    nextGames: RegisteredGame[];
     markedMissingIds: string[];
     restoredIds: string[];
-  } {
+  }> {
     const markedMissingIds: string[] = [];
     const restoredIds: string[] = [];
+    const nextGames: RegisteredGame[] = [];
+
     for (const game of games) {
-      let valid = false;
+      let matchesOriginal = false;
       try {
-        detectGameEngine(game.folderPath);
-        valid = true;
+        const detected = detectGameEngine(game.folderPath);
+        if (detected.engine === game.engine) {
+          const sys = await readSystemJson(detected.contentRootPath);
+          const fp = extractFingerprint(detected.engine, sys);
+          matchesOriginal = matchesFingerprint(game.fingerprint, fp);
+        }
       } catch {
-        valid = false;
+        matchesOriginal = false;
       }
 
-      if (!valid && game.status === "available") {
+      if (!matchesOriginal && game.status === "available") {
         // R0004-4: Mark as missing only; never delete registration, saves, or patches.
-        game.status = "missing";
+        nextGames.push({ ...game, status: "missing" });
         markedMissingIds.push(game.id);
-      } else if (valid && game.status === "missing") {
-        game.status = "available";
+      } else if (matchesOriginal && game.status === "missing") {
+        nextGames.push({ ...game, status: "available" });
         restoredIds.push(game.id);
+      } else {
+        nextGames.push({ ...game });
       }
     }
-    return { markedMissingIds, restoredIds };
+    return { nextGames, markedMissingIds, restoredIds };
+  }
+
+  function replaceGames(nextGames: RegisteredGame[]): void {
+    games.length = 0;
+    games.push(...nextGames);
+  }
+
+  function removeResolvedGameFromCandidates(
+    resolvedGameId: string,
+    resolvedFolderPath: string,
+  ): void {
+    pendingCandidates.delete(resolvedFolderPath);
+    for (const [folderPath, candidate] of pendingCandidates.entries()) {
+      const remainingIds = candidate.candidateGameIds.filter(
+        (id) => id !== resolvedGameId,
+      );
+      if (remainingIds.length === 0) {
+        pendingCandidates.delete(folderPath);
+      } else if (remainingIds.length !== candidate.candidateGameIds.length) {
+        pendingCandidates.set(folderPath, {
+          ...candidate,
+          candidateGameIds: remainingIds,
+        });
+      }
+    }
   }
 
   return {
@@ -181,29 +215,36 @@ export async function createLibraryService(options?: {
 
         const nextGames = [...games, registered];
         await writeJsonFile(libraryPath, { games: nextGames });
-        games.push(registered);
+        replaceGames(nextGames);
+        pendingCandidates.delete(detected.folderPath);
         return { ...registered };
       }),
     reconcileMissingGames: () =>
       enqueueWrite(async () => {
-        const outcome = reconcileInMemory();
-        if (
-          outcome.markedMissingIds.length > 0 ||
-          outcome.restoredIds.length > 0
-        ) {
-          await writeJsonFile(libraryPath, { games });
+        const { nextGames, markedMissingIds, restoredIds } =
+          await reconcileGamesSnapshot();
+        if (markedMissingIds.length > 0 || restoredIds.length > 0) {
+          await writeJsonFile(libraryPath, { games: nextGames });
+          replaceGames(nextGames);
         }
-        return outcome;
+        return { markedMissingIds, restoredIds };
       }),
     scanDropFolder: (dropFolderPath) =>
       enqueueWrite(async () => {
-        const { markedMissingIds, restoredIds } = reconcileInMemory();
+        const { nextGames, markedMissingIds, restoredIds } =
+          await reconcileGamesSnapshot();
         const registeredIds: string[] = [];
         const autoRelinkedIds: string[] = [];
-        pendingCandidates.clear();
+        const nextPending = new Map<string, RelinkCandidate>();
 
         let dirty = markedMissingIds.length > 0 || restoredIds.length > 0;
         const subdirs = listSubdirectories(dropFolderPath);
+
+        // Phase 1: discover all valid unregistered game folders before matching.
+        const discovered: {
+          detected: ReturnType<typeof detectGameEngine>;
+          fingerprint: ReturnType<typeof extractFingerprint>;
+        }[] = [];
 
         for (const subdir of subdirs) {
           let detected: ReturnType<typeof detectGameEngine>;
@@ -216,34 +257,43 @@ export async function createLibraryService(options?: {
             continue;
           }
           if (
-            games.some(
+            nextGames.some(
               (game) => game.contentRootPath === detected.contentRootPath,
             )
           ) {
             continue;
           }
-
-          let fingerprint: ReturnType<typeof extractFingerprint>;
           try {
             const systemJson = await readSystemJson(detected.contentRootPath);
-            fingerprint = extractFingerprint(detected.engine, systemJson);
-          } catch {
-            continue;
-          }
+            const fingerprint = extractFingerprint(detected.engine, systemJson);
+            discovered.push({ detected, fingerprint });
+          } catch {}
+        }
 
-          const missingMatches = games.filter(
+        // Phase 2: match against existing games AND sibling discoveries atomically.
+        for (const { detected, fingerprint } of discovered) {
+          const missingMatches = nextGames.filter(
             (game) =>
               game.status === "missing" &&
               matchesFingerprint(game.fingerprint, fingerprint),
           );
-          const availableMatches = games.filter(
+          const availableMatches = nextGames.filter(
             (game) =>
               game.status === "available" &&
               matchesFingerprint(game.fingerprint, fingerprint),
           );
+          const siblingMatches = discovered.filter(
+            (other) =>
+              other.detected.contentRootPath !== detected.contentRootPath &&
+              matchesFingerprint(other.fingerprint, fingerprint),
+          );
 
-          // R0008-3: Auto-relink ONLY when exactly 1 missing game matches and 0 available games match.
-          if (missingMatches.length === 1 && availableMatches.length === 0) {
+          // R0008-3: Auto-relink ONLY when 1 missing game matches, 0 available match, and no ambiguous sibling folder appeared.
+          if (
+            missingMatches.length === 1 &&
+            availableMatches.length === 0 &&
+            siblingMatches.length === 0
+          ) {
             const target = missingMatches[0];
             if (target) {
               target.folderPath = detected.folderPath;
@@ -258,7 +308,7 @@ export async function createLibraryService(options?: {
           }
 
           if (availableMatches.length > 0) {
-            pendingCandidates.set(detected.folderPath, {
+            nextPending.set(detected.folderPath, {
               folderPath: detected.folderPath,
               engine: detected.engine,
               title: fingerprint.gameTitle,
@@ -271,8 +321,11 @@ export async function createLibraryService(options?: {
             continue;
           }
 
-          if (missingMatches.length > 1) {
-            pendingCandidates.set(detected.folderPath, {
+          if (
+            missingMatches.length > 1 ||
+            (missingMatches.length === 1 && siblingMatches.length > 0)
+          ) {
+            nextPending.set(detected.folderPath, {
               folderPath: detected.folderPath,
               engine: detected.engine,
               title: fingerprint.gameTitle,
@@ -293,13 +346,18 @@ export async function createLibraryService(options?: {
             registeredAt: now(),
             lastPlayedAt: null,
           };
-          games.push(registered);
+          nextGames.push(registered);
           registeredIds.push(registered.id);
           dirty = true;
         }
 
         if (dirty) {
-          await writeJsonFile(libraryPath, { games });
+          await writeJsonFile(libraryPath, { games: nextGames });
+        }
+        replaceGames(nextGames);
+        pendingCandidates.clear();
+        for (const [key, value] of nextPending.entries()) {
+          pendingCandidates.set(key, value);
         }
 
         return {
@@ -350,8 +408,8 @@ export async function createLibraryService(options?: {
           idx === targetIndex ? updated : game,
         );
         await writeJsonFile(libraryPath, { games: nextGames });
-        games[targetIndex] = updated;
-        pendingCandidates.delete(detected.folderPath);
+        replaceGames(nextGames);
+        removeResolvedGameFromCandidates(gameId, detected.folderPath);
         return { ...updated };
       }),
   };

@@ -210,6 +210,33 @@ describe("drop-folder scan, missing state, and fingerprint relink (R0004-4, R000
     });
   });
 
+  test("does NOT auto-relink when 1 missing game matches 2 new folders simultaneously (R0008-3)", async () => {
+    const dataDir = resolveDataDir({ overrideDir: makeTempDir("data") });
+    const dropFolder = makeTempDir("drop");
+    const original = createSampleGame(
+      join(dropFolder, "original"),
+      "mv",
+      "Ambiguous",
+      3,
+    );
+
+    const service = await createLibraryService({ dataDir });
+    const game = await service.registerByPath(original);
+
+    renameSync(original, join(dropFolder, "moved-1"));
+    createSampleGame(join(dropFolder, "moved-2"), "mv", "Ambiguous", 3);
+
+    const result = await service.scanDropFolder(dropFolder);
+    expect(result.autoRelinkedIds).toEqual([]);
+    expect(service.getGame(game.id)?.status).toBe("missing");
+    expect(result.pendingCandidates.length).toBe(2);
+    expect(
+      result.pendingCandidates.every(
+        (c) => c.reason === "multiple_missing_matches",
+      ),
+    ).toBe(true);
+  });
+
   test("startDropFolderWatcher auto-registers a game added after startup", async () => {
     const dataDir = resolveDataDir({ overrideDir: makeTempDir("data") });
     const dropFolder = makeTempDir("watch-drop");
