@@ -5,7 +5,9 @@ message: "R0010-2: Tests must not call or reference resolveProductionDataDir dir
 files:
   - "packages/**/*.test.ts"
 rule:
-  kind: identifier
+  any:
+    - kind: identifier
+    - kind: property_identifier
   regex: "^resolveProductionDataDir$"
 ---
 id: R0010-2-no-prod-data-dir-in-tests-tsx
@@ -15,5 +17,7 @@ message: "R0010-2: Tests must not call or reference resolveProductionDataDir dir
 files:
   - "packages/**/*.test.tsx"
 rule:
-  kind: identifier
+  any:
+    - kind: identifier
+    - kind: property_identifier
   regex: "^resolveProductionDataDir$"

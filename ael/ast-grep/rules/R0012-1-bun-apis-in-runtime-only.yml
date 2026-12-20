@@ -9,11 +9,10 @@ ignores:
   - "packages/**/*.test.ts"
 rule:
   any:
-    - kind: member_expression
-      has:
-        field: object
-        kind: identifier
-        regex: "^Bun$"
+    - kind: identifier
+      regex: "^Bun$"
+    - kind: property_identifier
+      regex: "^Bun$"
     - all:
         - kind: import_statement
         - has:
@@ -58,11 +57,10 @@ ignores:
   - "packages/**/*.test.tsx"
 rule:
   any:
-    - kind: member_expression
-      has:
-        field: object
-        kind: identifier
-        regex: "^Bun$"
+    - kind: identifier
+      regex: "^Bun$"
+    - kind: property_identifier
+      regex: "^Bun$"
     - all:
         - kind: import_statement
         - has:
