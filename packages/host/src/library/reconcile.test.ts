@@ -218,7 +218,8 @@ describe("drop-folder scan, missing state, and fingerprint relink (R0004-4, R000
     const watcher = await startDropFolderWatcher({
       dropFolder,
       libraryService: service,
-      debounceMs: 25,
+      debounceMs: 15,
+      pollIntervalMs: 40,
     });
 
     try {

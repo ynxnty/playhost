@@ -52,17 +52,41 @@ export function listSubdirectories(dirPath: string): string[] {
     .sort();
 }
 
+function snapshotDirectoryState(dirPath: string): string {
+  if (!isDirectory(dirPath)) {
+    return "missing";
+  }
+  const entries = readdirSync(dirPath, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((entry) => {
+      const fullPath = join(dirPath, entry.name);
+      let mtimeMs = 0;
+      try {
+        mtimeMs = statSync(fullPath).mtimeMs;
+      } catch {
+        mtimeMs = -1;
+      }
+      const hasSystem =
+        entry.isDirectory() &&
+        (isFile(join(fullPath, "data", "System.json")) ||
+          isFile(join(fullPath, "www", "data", "System.json")));
+      return `${entry.name}:${entry.isDirectory() ? "d" : "f"}:${mtimeMs}:${hasSystem ? 1 : 0}`;
+    });
+  return entries.join("|");
+}
+
 export function watchDirectory(
   dirPath: string,
   onChange: () => void,
-  options?: { debounceMs?: number },
+  options?: { debounceMs?: number; pollIntervalMs?: number },
 ): { close: () => void } {
   const canonical = resolveCanonicalPath(dirPath);
   const debounceMs = options?.debounceMs ?? 150;
+  const pollIntervalMs = options?.pollIntervalMs ?? 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
 
-  const watcher = watch(canonical, { recursive: true }, () => {
+  const scheduleChange = (): void => {
     if (closed) {
       return;
     }
@@ -75,7 +99,29 @@ export function watchDirectory(
         onChange();
       }
     }, debounceMs);
-  });
+  };
+
+  let watcher: ReturnType<typeof watch> | null = null;
+  try {
+    watcher = watch(canonical, { recursive: true }, scheduleChange);
+  } catch {
+    watcher = null;
+  }
+
+  let pollTimer: ReturnType<typeof setInterval> | null = null;
+  if (pollIntervalMs > 0) {
+    let lastSnapshot = snapshotDirectoryState(canonical);
+    pollTimer = setInterval(() => {
+      if (closed) {
+        return;
+      }
+      const nextSnapshot = snapshotDirectoryState(canonical);
+      if (nextSnapshot !== lastSnapshot) {
+        lastSnapshot = nextSnapshot;
+        scheduleChange();
+      }
+    }, pollIntervalMs);
+  }
 
   return {
     close: () => {
@@ -87,7 +133,11 @@ export function watchDirectory(
         clearTimeout(timer);
         timer = null;
       }
-      watcher.close();
+      if (pollTimer !== null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      watcher?.close();
     },
   };
 }
