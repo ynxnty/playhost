@@ -9,7 +9,9 @@ import {
 } from "../packages/host/src";
 
 const repoRoot = resolve(import.meta.dir, "..");
-const testGamePath = join(repoRoot, "fixtures", "mv-test-game");
+const testGamePath =
+  process.env.PLAYHOST_TEST_GAME_DIR ??
+  join(repoRoot, "fixtures", "mv-test-game");
 const compatBundlePath = join(
   repoRoot,
   "packages",

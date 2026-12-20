@@ -33,6 +33,9 @@ compat/src/
 ## 結果
 
 - 個別パッチ（[0006](0006-two-layer-compat-patch.md)）は `compat` パッケージには含めない。データディレクトリの中に置き、ホストが共通パッチの後に差し込む。
+- `nwjs/` の共通パッチで扱う範囲と、個別パッチに回す範囲は以下で切り分ける。
+  - **共通パッチで扱う範囲**：`fs` / `node:fs`（ゲームフォルダ `/game/*` 配下の読み取りは `/games/:gameId/*` へ読み取り専用で橋渡しし、書き込み・ディレクトリ操作はページ単位の揮発性メモリ仮想 FS のみで行う。ゲームフォルダとブラウザストレージには一切書き込まない。MZ では `fs.promises` / `fs/promises` を追加する）、`path` / `node:path`（純 JS の POSIX パス操作）、`os` / `node:os`（最小ブラウザ代替実装）、`nw` グローバルおよび `nw.gui`（`App` / `Window` / `Menu` / `MenuItem` / `Shell` / `Clipboard` / `Screen` の無害スタブ）、`process` グローバル（`platform: "browser"`、`mainModule.filename: "/game/index.html"`、`cwd()`、`argv`、`env`、`versions`、`exit()`、`nextTick()`）。
+  - **個別パッチに回す範囲**：`child_process`、`net`、`http`、`https`、`dgram`、`tls`、`crypto`、`zlib`、`worker_threads`、ネイティブ `.node` アドオン（共通パッチの `require()` は明確なエラーを投げる）、ゲームフォルダ実体の一覧取得（ホスト側一覧 API は持たないため `readdir` はメモリ仮想 FS の内容のみ返す）、ゲームフォルダ外（`/game` 外）のホスト FS アクセス（読み取りは `false` / `ENOENT`、書き込みは `EACCES`）、コールバック形式の非同期 `fs.*`。
 - `overlay/` は、ゲーム側の DOM や入力処理への影響が最小限になるように作る（ゲームのキー入力を横取りしないなど）。具体的な振る舞いは実装時に決める。
 
 ## 検査可能なルール（AEL 化の候補）

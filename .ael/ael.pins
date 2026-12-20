@@ -68,6 +68,18 @@
         }
       }
     },
+    "invariant.nwjs_readonly_virtual_fs": {
+      "verifier_symbols": {
+        "packages::compat::src::nwjs::nwjs.test::compat_nwjs_mv_replacements::provides_process_nw_gui_path_os_and_read_only_http_virtual_fs": {
+          "file": "packages/compat/src/nwjs/nwjs.test.ts",
+          "body_hash": "d4f49fa86401d272086d95ad4c597121a8ab66de46727b81612dd42b849395c1"
+        },
+        "packages::compat::src::nwjs::nwjs.test::compat_nwjs_mz_replacements::exposes_nw_process_fs_promises_and_fs_promises_backed_by_fetch": {
+          "file": "packages/compat/src/nwjs/nwjs.test.ts",
+          "body_hash": "a2465244c6d1b05b8a21cf194e74e7124e63836c2dcec6d13e50b30954c5624b"
+        }
+      }
+    },
     "invariant.patch_injection_order": {
       "verifier_symbols": {
         "packages::host::src::delivery::delivery.test::createdeliveryservice_r0001_3_r0006_3_r0012_3::serves_mv_index_html_with_common_game_patch_order_and_exact_encrypted_asset_bytes": {
