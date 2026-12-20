@@ -3,12 +3,14 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   realpathSync,
   renameSync,
   rmSync,
   statSync,
+  watch,
 } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { expandHomePath } from "./data-dir";
 
 export function pathExists(targetPath: string): boolean {
@@ -37,6 +39,57 @@ export function resolveCanonicalPath(targetPath: string): string {
     return realpathSync(expanded);
   }
   return expanded;
+}
+
+export function listSubdirectories(dirPath: string): string[] {
+  const canonical = resolveCanonicalPath(dirPath);
+  if (!isDirectory(canonical)) {
+    return [];
+  }
+  return readdirSync(canonical, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => resolveCanonicalPath(join(canonical, entry.name)))
+    .sort();
+}
+
+export function watchDirectory(
+  dirPath: string,
+  onChange: () => void,
+  options?: { debounceMs?: number },
+): { close: () => void } {
+  const canonical = resolveCanonicalPath(dirPath);
+  const debounceMs = options?.debounceMs ?? 150;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let closed = false;
+
+  const watcher = watch(canonical, () => {
+    if (closed) {
+      return;
+    }
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
+    timer = setTimeout(() => {
+      timer = null;
+      if (!closed) {
+        onChange();
+      }
+    }, debounceMs);
+  });
+
+  return {
+    close: () => {
+      if (closed) {
+        return;
+      }
+      closed = true;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      watcher.close();
+    },
+  };
 }
 
 export function ensureDir(dirPath: string): void {

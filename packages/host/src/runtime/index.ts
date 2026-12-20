@@ -13,10 +13,12 @@ export {
   ensureDir,
   isDirectory,
   isFile,
+  listSubdirectories,
   pathExists,
   readJsonFile,
   readTextFile,
   resolveCanonicalPath,
+  watchDirectory,
   writeJsonFile,
 } from "./fs";
 export {
