@@ -1,4 +1,5 @@
-import type { RelinkCandidate } from "@playhost/contract";
+import type { PublicGameSummary, RelinkCandidate } from "@playhost/contract";
+import { GamePatchManager } from "@/features/manage-game-patch";
 import { RegisterGameForm } from "@/features/register-game";
 import { RelinkCandidatesPanel } from "@/features/relink-game";
 import {
@@ -10,11 +11,16 @@ import {
 } from "@/shared/ui";
 
 export interface HostPanelProps {
+  games: readonly PublicGameSummary[];
   relinkCandidates: readonly RelinkCandidate[];
   onChanged: () => void;
 }
 
-export function HostPanel({ relinkCandidates, onChanged }: HostPanelProps) {
+export function HostPanel({
+  games,
+  relinkCandidates,
+  onChanged,
+}: HostPanelProps) {
   return (
     <section
       aria-label="ホスト専用の管理操作"
@@ -37,6 +43,21 @@ export function HostPanel({ relinkCandidates, onChanged }: HostPanelProps) {
             candidates={relinkCandidates}
             onRelinked={onChanged}
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2" className="text-lg">
+            個別パッチの管理
+          </CardTitle>
+          <CardDescription>
+            特定のゲームにだけ適用する個別パッチをデータディレクトリに保存します。適用順は
+            共通パッチ → 個別パッチ です。
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <GamePatchManager games={games} />
         </CardContent>
       </Card>
     </section>
