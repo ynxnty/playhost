@@ -13,7 +13,10 @@ function createFixture(
   const dir = mkdtempSync(join(tmpdir(), "playhost-ael-coverage-"));
   tempDirs.push(dir);
   for (const [name, content] of Object.entries(adrs)) {
-    writeFileSync(join(dir, name), content, "utf8");
+    const withSection = content.includes("## 検査可能なルール")
+      ? content
+      : content.replace(/(---\n)/, "$1## 検査可能なルール（AEL 化の候補）\n");
+    writeFileSync(join(dir, name), withSection, "utf8");
   }
   const rulesPath = join(dir, "rules.json");
   writeFileSync(rulesPath, JSON.stringify(rules, null, 2), "utf8");
@@ -37,6 +40,7 @@ describe("checkAdrCoverage", () => {
           "---",
           "status: accepted",
           "---",
+          "## 検査可能なルール（AEL 化の候補）",
           "- R0001-1：自動検査ルール",
           "- R0001-2：あとで検査するルール",
           "- R0001-3：リポジトリ設定で確認（手動）",
@@ -172,7 +176,12 @@ describe("checkAdrCoverage", () => {
   test("fails when rules.json contains a rule ID not present in any ADR", () => {
     const fixture = createFixture(
       {
-        "0001-sample.md": ["---", "status: accepted", "---"].join("\n"),
+        "0001-sample.md": [
+          "---",
+          "status: accepted",
+          "---",
+          "## 検査可能なルール（AEL 化の候補）",
+        ].join("\n"),
       },
       {
         "R0099-9": { status: "manual" },
@@ -187,5 +196,32 @@ describe("checkAdrCoverage", () => {
 
     expect(result.errors.length).toBe(1);
     expect(result.errors[0]).toContain("R0099-9");
+  });
+
+  test("ignores rule-like bullets outside the 検査可能なルール section and strips status quotes", () => {
+    const fixture = createFixture(
+      {
+        "0001-sample.md": [
+          "---",
+          'status: "accepted"',
+          "---",
+          "## 背景",
+          "- R8888-1：本文中の例示",
+          "## 検査可能なルール（AEL 化の候補）",
+          "- R0001-1：実際のルール",
+        ].join("\n"),
+      },
+      {
+        "R0001-1": { status: "manual" },
+      },
+    );
+
+    const result = checkAdrCoverage({
+      adrDir: fixture.adrDir,
+      rulesPath: fixture.rulesPath,
+      registeredChecks: new Set(),
+    });
+
+    expect(result.errors).toEqual([]);
   });
 });

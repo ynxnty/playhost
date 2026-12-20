@@ -34,11 +34,30 @@ function parseFrontmatterStatus(content: string): string {
     return "unknown";
   }
   const statusLine = match[1].match(/^status:\s*(.+)$/m);
-  return statusLine?.[1]?.trim() ?? "unknown";
+  return statusLine?.[1]?.trim().replace(/^["']|["']$/g, "") ?? "unknown";
 }
 
 function isSupersededOrDeprecated(status: string): boolean {
   return status.startsWith("superseded") || status.startsWith("deprecated");
+}
+
+function extractRulesSection(content: string): string {
+  const lines = content.split(/\r?\n/);
+  const headingIdx = lines.findIndex((line) =>
+    /^##\s+検査可能なルール/.test(line),
+  );
+  if (headingIdx === -1) {
+    return "";
+  }
+  const sectionLines: string[] = [];
+  for (let i = headingIdx + 1; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
+    if (/^##\s+/.test(line)) {
+      break;
+    }
+    sectionLines.push(line);
+  }
+  return sectionLines.join("\n");
 }
 
 function extractAdrRules(adrDir: string): AdrRule[] {
@@ -51,7 +70,8 @@ function extractAdrRules(adrDir: string): AdrRule[] {
   for (const file of files) {
     const content = readFileSync(join(adrDir, file), "utf8");
     const status = parseFrontmatterStatus(content);
-    for (const match of content.matchAll(rulePattern)) {
+    const rulesSection = extractRulesSection(content);
+    for (const match of rulesSection.matchAll(rulePattern)) {
       const id = match[1];
       const text = (match[2] ?? "").trim();
       if (!id) continue;
@@ -86,7 +106,7 @@ export function checkAdrCoverage(options: {
     adrRuleById.set(rule.id, rule);
   }
 
-  const rawRules = JSON.parse(readFileSync(rulesPath, "utf8")) as Record<
+  const ruleMappings = JSON.parse(readFileSync(rulesPath, "utf8")) as Record<
     string,
     Partial<RuleMappingEntry>
   >;
@@ -98,7 +118,7 @@ export function checkAdrCoverage(options: {
 
   for (const rule of adrRules) {
     if (isSupersededOrDeprecated(rule.status)) {
-      if (Object.hasOwn(rawRules, rule.id)) {
+      if (Object.hasOwn(ruleMappings, rule.id)) {
         warnings.push(
           `[warn] ${rule.id} (${rule.file}, status: ${rule.status}) is still present in rules.json`,
         );
@@ -111,7 +131,7 @@ export function checkAdrCoverage(options: {
     }
 
     acceptedCount += 1;
-    const entry = rawRules[rule.id];
+    const entry = ruleMappings[rule.id];
     if (!entry) {
       if (rule.markedManual) {
         manualCount += 1;
@@ -153,7 +173,7 @@ export function checkAdrCoverage(options: {
     }
   }
 
-  for (const id of Object.keys(rawRules)) {
+  for (const id of Object.keys(ruleMappings)) {
     if (!adrRuleById.has(id)) {
       errors.push(
         `[R0009-1] rules.json contains unknown rule ID ${id} (not found in any ADR)`,
