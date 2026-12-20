@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v bun >/dev/null 2>&1 && [ -d "$HOME/.bun/bin" ]; then
+  export PATH="$HOME/.bun/bin:$PATH"
+fi
+
+echo "==> [R0009-1] Checking ADR rule coverage and superseded warnings"
+bun ael/check-coverage.ts
+
+echo "==> [R0009-2] Checking CI workflow enforcement"
+bun ael/check-ci.ts
+
+echo "==> [R0014-1, R0014-2, R0014-3] Checking packages layout and manifests"
+bun ael/check-packages.ts
+
+echo "==> [R0014-2, R0014-3] Running dependency-cruiser"
+bunx --bun depcruise packages --config .dependency-cruiser.cjs
+
+echo "==> [R0014-2] Running ast-grep"
+bunx --bun ast-grep scan
+
+echo "AEL: ALL CHECKS PASSED"

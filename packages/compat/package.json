@@ -1,0 +1,11 @@
+{
+  "name": "@playhost/compat",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@playhost/contract": "workspace:*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

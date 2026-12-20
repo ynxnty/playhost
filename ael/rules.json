@@ -1,0 +1,276 @@
+{
+  "R0001-1": {
+    "status": "planned",
+    "issue": 3,
+    "description": "ゲームフォルダへの書き込み・削除・名前変更・権限変更を禁止"
+  },
+  "R0001-2": {
+    "status": "planned",
+    "issue": 3,
+    "description": "ホストが生成するデータの保存先は専用データディレクトリに限る"
+  },
+  "R0001-3": {
+    "status": "planned",
+    "issue": 4,
+    "description": "互換パッチの適用は配信層でのみ行う"
+  },
+  "R0002-1": {
+    "status": "planned",
+    "issue": 3,
+    "description": "エンジン種別の型・列挙値は MV と MZ のみ"
+  },
+  "R0002-2": {
+    "status": "planned",
+    "issue": 3,
+    "description": "MV/MZ 固有ファイル名の参照はエンジン判定と互換パッチのみ"
+  },
+  "R0003-1": {
+    "status": "planned",
+    "issue": 6,
+    "description": "互換パッチ適用後に localStorage / indexedDB へセーブしない（E2E）"
+  },
+  "R0003-2": {
+    "status": "planned",
+    "issue": 6,
+    "description": "セーブデータ保存先への読み書きは saves モジュールのみ"
+  },
+  "R0003-3": {
+    "status": "planned",
+    "issue": 6,
+    "description": "セーブデータ書き込み経路にロックや排他制御を持ち込まない"
+  },
+  "R0003-4": {
+    "status": "planned",
+    "issue": 6,
+    "description": "明示的操作を除きセーブデータを削除する経路が存在しない"
+  },
+  "R0004-1": {
+    "status": "planned",
+    "issue": 3,
+    "description": "HTTP API にファイルアップロードのエンドポイントが存在しない"
+  },
+  "R0004-2": {
+    "status": "planned",
+    "issue": 3,
+    "description": "パス指定登録のエンドポイントはループバックのみ受け付ける"
+  },
+  "R0004-3": {
+    "status": "planned",
+    "issue": 3,
+    "description": "ホストは zip/exe/7z などのアーカイブ展開処理やライブラリを持たない"
+  },
+  "R0004-4": {
+    "status": "planned",
+    "issue": 9,
+    "description": "ゲームフォルダ不在時は「行方不明」に変更するだけでデータを消さない"
+  },
+  "R0005-1": {
+    "status": "planned",
+    "issue": 7,
+    "description": "PIN 免除ルートは明示的な許可リストのみ"
+  },
+  "R0005-2": {
+    "status": "planned",
+    "issue": 7,
+    "description": "グローバル公開・UPnP・トンネルなど LAN 外へ出る仕組みを持たない"
+  },
+  "R0005-3": {
+    "status": "planned",
+    "issue": 7,
+    "description": "ループバック判定は接続元アドレスのみで行いヘッダーを信用しない"
+  },
+  "R0005-4": {
+    "status": "planned",
+    "issue": 7,
+    "description": "PIN 照合の連続失敗ロックは照合経路の手前で必ず評価する"
+  },
+  "R0006-1": {
+    "status": "planned",
+    "issue": 4,
+    "description": "共通パッチのソースコードに特定ゲームの識別リテラルを含めない"
+  },
+  "R0006-2": {
+    "status": "planned",
+    "issue": 11,
+    "description": "個別パッチはデータディレクトリ配下にのみ置く"
+  },
+  "R0006-3": {
+    "status": "planned",
+    "issue": 4,
+    "description": "互換パッチは常に 共通パッチ → 個別パッチ の順で適用する"
+  },
+  "R0006-4": {
+    "status": "planned",
+    "issue": 11,
+    "description": "個別パッチの宣言はスキーマ検証し未知の操作を拒否する"
+  },
+  "R0008-1": {
+    "status": "planned",
+    "issue": 3,
+    "description": "セーブデータと個別パッチの保存場所はゲーム ID のみで決定する"
+  },
+  "R0008-2": {
+    "status": "planned",
+    "issue": 3,
+    "description": "ゲーム ID 生成処理は library モジュール内の1か所のみ"
+  },
+  "R0008-3": {
+    "status": "planned",
+    "issue": 9,
+    "description": "指紋による自動付け直しは行方不明かつ一致1本のみ"
+  },
+  "R0009-1": {
+    "status": "enforced",
+    "check": "adr-coverage",
+    "description": "accepted ADR の全ルール ID が対応表に載っているか手動と明示されている"
+  },
+  "R0009-2": {
+    "status": "enforced",
+    "check": "ci-workflow",
+    "description": "CI が PR と main への push で AEL.sh を実行する"
+  },
+  "R0009-3": {
+    "status": "planned",
+    "issue": 6,
+    "description": "テスト用ゲーム以外のゲームデータと rmmz_*.js をリポジトリに含めない"
+  },
+  "R0009-4": {
+    "status": "planned",
+    "issue": 6,
+    "description": "テスト用ゲームの素材は生成スクリプトの結果と一致する"
+  },
+  "R0010-1": {
+    "status": "planned",
+    "issue": 2,
+    "description": "Application Support / PlayHost を含むパスリテラルは解決モジュール内のみ"
+  },
+  "R0010-2": {
+    "status": "planned",
+    "issue": 2,
+    "description": "テストコードは本番データディレクトリ解決処理を直接呼ばない"
+  },
+  "R0010-3": {
+    "status": "planned",
+    "issue": 2,
+    "description": "ゲーム置き場とデータディレクトリが重なる設定を拒否する"
+  },
+  "R0011-1": {
+    "status": "planned",
+    "issue": 10,
+    "description": "QR コード用 URL 組み立ては1か所のみで PIN / Cookie を含めない"
+  },
+  "R0011-2": {
+    "status": "planned",
+    "issue": 10,
+    "description": "QR コード表示画面はループバックのみ応答する"
+  },
+  "R0012-1": {
+    "status": "planned",
+    "issue": 2,
+    "description": "Bun.* と bun:* の参照は runtime モジュールとテストのみ"
+  },
+  "R0012-2": {
+    "status": "planned",
+    "issue": 4,
+    "description": "互換パッチは Node 組み込み / bun:* / Bun.* を参照しない"
+  },
+  "R0012-3": {
+    "status": "planned",
+    "issue": 4,
+    "description": "ホストは互換パッチのコードを実行時に import しない"
+  },
+  "R0012-4": {
+    "status": "planned",
+    "issue": 6,
+    "description": "Node で実行してよいのは Playwright E2E のみ（CI 検査）"
+  },
+  "R0013-1": {
+    "status": "planned",
+    "issue": 8,
+    "description": "Web UI が FSD レイヤー規則に違反しない"
+  },
+  "R0013-2": {
+    "status": "planned",
+    "issue": 8,
+    "description": "スライス内部ファイルを外から直接 import しない"
+  },
+  "R0013-3": {
+    "status": "planned",
+    "issue": 8,
+    "description": "shadcn/ui 部品は shared/ui のみ"
+  },
+  "R0013-4": {
+    "status": "planned",
+    "issue": 8,
+    "description": "互換パッチは React / shadcn/ui / Tailwind に依存しない"
+  },
+  "R0013-5": {
+    "status": "planned",
+    "issue": 8,
+    "description": "Web UI はホスト内部モジュールを import しない"
+  },
+  "R0013-6": {
+    "status": "planned",
+    "issue": 8,
+    "description": "ルート定義は app レイヤーのみで routeTree.gen.ts を使わない"
+  },
+  "R0013-7": {
+    "status": "planned",
+    "issue": 8,
+    "description": "Web UI は Service Worker を登録しない"
+  },
+  "R0013-8": {
+    "status": "planned",
+    "issue": 8,
+    "description": "Web UI に <iframe> は現れない"
+  },
+  "R0014-1": {
+    "status": "enforced",
+    "check": "packages-layout",
+    "description": "packages/ 配下は host / web / compat / contract の4つのみ"
+  },
+  "R0014-2": {
+    "status": "enforced",
+    "check": "package-boundaries",
+    "description": "パッケージ間依存は許可された先に限り web→host は import type のみ"
+  },
+  "R0014-3": {
+    "status": "enforced",
+    "check": "contract-isolated",
+    "description": "contract はほかのどのパッケージにも依存しない"
+  },
+  "R0014-4": {
+    "status": "planned",
+    "issue": 2,
+    "description": "host/src の依存は http → ドメインモジュール → runtime の一方通行"
+  },
+  "R0014-5": {
+    "status": "planned",
+    "issue": 2,
+    "description": "ドメインモジュールの内部ファイルを外から直接 import しない"
+  },
+  "R0014-6": {
+    "status": "planned",
+    "issue": 2,
+    "description": "ファイルシステムと Bun 固有 API を呼んでよいのは runtime/ のみ"
+  },
+  "R0015-1": {
+    "status": "planned",
+    "issue": 4,
+    "description": "compat/src の関心ごとモジュールは互いに import しない"
+  },
+  "R0015-2": {
+    "status": "planned",
+    "issue": 4,
+    "description": "compat/src にエンジン判定処理を持たない"
+  },
+  "R0015-3": {
+    "status": "planned",
+    "issue": 4,
+    "description": "mv.ts と mz.ts の相互 import を禁止"
+  },
+  "R0016-1": {
+    "status": "manual",
+    "description": "main ブランチ保護（リポジトリ設定で確認：手動）"
+  }
+}
