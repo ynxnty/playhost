@@ -17,13 +17,13 @@ rule:
         - has:
             field: source
             kind: string
-            regex: '^[''"](node:|bun:|(fs|path|crypto|os|child_process|http|https|net|stream|buffer|url|util|process)(/|$|[''"]))'
+            regex: '^[''"](node:|bun:|(fs|path|crypto|os|child_process|http|https|http2|net|dgram|tls|dns|stream|buffer|url|util|process|events|assert|timers|worker_threads|vm|v8|readline|querystring|string_decoder|perf_hooks|async_hooks|cluster|tty|zlib)(/|$|[''"]))'
     - all:
         - kind: export_statement
         - has:
             field: source
             kind: string
-            regex: '^[''"](node:|bun:|(fs|path|crypto|os|child_process|http|https|net|stream|buffer|url|util|process)(/|$|[''"]))'
+            regex: '^[''"](node:|bun:|(fs|path|crypto|os|child_process|http|https|http2|net|dgram|tls|dns|stream|buffer|url|util|process|events|assert|timers|worker_threads|vm|v8|readline|querystring|string_decoder|perf_hooks|async_hooks|cluster|tty|zlib)(/|$|[''"]))'
     - kind: call_expression
       all:
         - any:
@@ -44,4 +44,4 @@ rule:
               any:
                 - kind: string
                 - kind: template_string
-              regex: '^[''"`](node:|bun:|(fs|path|crypto|os|child_process|http|https|net|stream|buffer|url|util|process)(/|$|[''"`]))'
+              regex: '^[''"`](node:|bun:|(fs|path|crypto|os|child_process|http|https|http2|net|dgram|tls|dns|stream|buffer|url|util|process|events|assert|timers|worker_threads|vm|v8|readline|querystring|string_decoder|perf_hooks|async_hooks|cluster|tty|zlib)(/|$|[''"`]))'

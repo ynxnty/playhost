@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "invariant.compat_fixed_order_no_detect": {
+      "verifier_symbols": {
+        "packages::compat::src::bootstrap::bootstrap.test::bootstrapcompat_r0015_1_r0015_2_r0015_3::applies_nwjs_storage_overlay_in_fixed_order_for_mv_and_mz": {
+          "file": "packages/compat/src/bootstrap/bootstrap.test.ts",
+          "body_hash": "ed1d16fcf8917021e50f5be685bf326dd645010976f32acc76b7885947f8bda8"
+        },
+        "packages::compat::src::bootstrap::bootstrap.test::bootstrapcompat_r0015_1_r0015_2_r0015_3::rejects_missing_or_invalid_engine_without_attempting_detection": {
+          "file": "packages/compat/src/bootstrap/bootstrap.test.ts",
+          "body_hash": "a64926f66b97a7704db9feea42cdf4db1ece3b3dddc938f6740a32952e7c659a"
+        }
+      }
+    },
+    "invariant.data_dir_no_overlap": {
+      "verifier_symbols": {
+        "packages::host::src::runtime::settings.test::host_settings_storage_r0010_3::rejects_dropfolder_overlapping_datadir_without_writing_settings_json": {
+          "file": "packages/host/src/runtime/settings.test.ts",
+          "body_hash": "7eb34e50870d2631aeb65fa2f09197f7bfad8329986123c90226f7d6e24f5c23"
+        },
+        "packages::host::src::runtime::settings.test::host_settings_storage_r0010_3::rejects_games_child_symlink_to_datadir_empty_datadir_and_overlapping_settings_on_disk": {
+          "file": "packages/host/src/runtime/settings.test.ts",
+          "body_hash": "b664097a506ed7331c73b80e37b6999a1ba77a441fa37d60319b5755cf4bcf33"
+        }
+      }
+    },
+    "invariant.game_id_storage_paths": {
+      "verifier_symbols": {
+        "packages::host::src::runtime::data-dir.test::game_id_storage_path_resolvers_r0001_2_r0008_1::rejects_folder_paths_traversal_sequences_and_malformed_game_ids": {
+          "file": "packages/host/src/runtime/data-dir.test.ts",
+          "body_hash": "663a439ed605c1a0091803ffb8aaa0210a117c8f087318925819203ab9499cc4"
+        },
+        "packages::host::src::runtime::data-dir.test::game_id_storage_path_resolvers_r0001_2_r0008_1::resolves_library_json_saves_gameid_and_patches_gameid_strictly_inside_datadir": {
+          "file": "packages/host/src/runtime/data-dir.test.ts",
+          "body_hash": "9ec4feb01b6696c07b1ac88b45517477ff9a1c5702698771b384ad2a642e0844"
+        }
+      }
+    },
+    "invariant.loopback_ip_only": {
+      "verifier_symbols": {
+        "packages::host::src::access::loopback.test::isloopbackaddress_r0005_3::accepts_valid_ipv4_ipv6_and_ipv4_mapped_loopback_addresses": {
+          "file": "packages/host/src/access/loopback.test.ts",
+          "body_hash": "8a116274fbb2aec96367b6d806932ae4ce5f2a2daba0ad00ab1b37aabb213862"
+        },
+        "packages::host::src::http::app.test::host_http_access_control::ignores_spoofed_forwarding_headers_when_checking_loopback_r0005_3": {
+          "file": "packages/host/src/http/app.test.ts",
+          "body_hash": "16963ac34810fe867fd932256e368b510f5d118990ad53d08c4ded44d64caf0f"
+        }
+      }
+    },
+    "invariant.no_browser_save_fallback": {
+      "verifier_symbols": {
+        "packages::compat::src::storage::storage.test::compat_storage_mv_bridge::ignores_browser_built_in_storagemanager_until_mv_storagemanager_loads": {
+          "file": "packages/compat/src/storage/storage.test.ts",
+          "body_hash": "ea6c489a20583f00076652640528621dddbea67bd2003b14bbfbba736c813e0f"
+        },
+        "packages::compat::src::storage::storage.test::compat_storage_mv_bridge::throws_on_save_failure_without_touching_browser_storage": {
+          "file": "packages/compat/src/storage/storage.test.ts",
+          "body_hash": "f5c6b8616cb6cffe2ac391db21500caa4feb8d4fca93ad3e6b962f2dc80b9716"
+        },
+        "packages::compat::src::storage::storage.test::compat_storage_mz_bridge::ignores_browser_built_in_storagemanager_until_mz_storagemanager_loads": {
+          "file": "packages/compat/src/storage/storage.test.ts",
+          "body_hash": "3924d18e6e1ae26d27b07e442ee69e58f919cc634d7abf93fa4591094b310fa6"
+        },
+        "packages::compat::src::storage::storage.test::compat_storage_mz_bridge::redirects_storagemanager_and_localforage_to_fetch_and_rejects_on_failure": {
+          "file": "packages/compat/src/storage/storage.test.ts",
+          "body_hash": "f617d60116d174e0d39f805dbf4910857efb1688c2d611c7e5f7695566cdadc7"
+        }
+      }
+    },
+    "invariant.patch_injection_order": {
+      "verifier_symbols": {
+        "packages::host::src::delivery::delivery.test::createdeliveryservice_r0001_3_r0006_3_r0012_3::serves_mv_index_html_with_common_game_patch_order_and_exact_encrypted_asset_bytes": {
+          "file": "packages/host/src/delivery/delivery.test.ts",
+          "body_hash": "53ac2228b38972fb4ca5eb6e36a2cca40efad6f78803a70f444f21d781a355b8"
+        },
+        "packages::host::src::delivery::inject.test::injectcompatscripts_r0006_3::injects_config_then_common_patch_then_game_patch_strictly_before_first_game_script_mv": {
+          "file": "packages/host/src/delivery/inject.test.ts",
+          "body_hash": "502967c1d78c03156276f76cb5de07a952dbb86bafaf4fcc12c4b8f26518d283"
+        }
+      }
+    },
+    "invariant.pin_lockout_before_compare": {
+      "verifier_symbols": {
+        "packages::host::src::access::guard.test::createaccessservice::evaluates_lockout_before_comparing_pin_r0005_4_and_recovers_after_lockout_duration": {
+          "file": "packages/host/src/access/guard.test.ts",
+          "body_hash": "cdc66b88ba78c5ef88bb7ffcf01b66316e2d9e1d8fd3caa1e0909cf851283399"
+        },
+        "packages::host::src::http::app.test::host_http_access_control::locks_out_brute_force_attempts_with_429_and_retry_after_even_on_correct_pin_r0005_4": {
+          "file": "packages/host/src/http/app.test.ts",
+          "body_hash": "9e2c41c57764f579f0087834143bcf8175f6fe9cb54abea39e3e467280bb0875"
+        }
+      }
+    },
+    "invariant.readonly_game_folder": {
+      "verifier_symbols": {
+        "packages::host::src::library::library.test::createlibraryservice_r0001_1_r0001_2_r0008_2::registers_a_strictly_read_only_game_folder_without_writing_to_it_r0001_1": {
+          "file": "packages/host/src/library/library.test.ts",
+          "body_hash": "b934444ec8ec79622a72d73e3a81d3398ffec20acca096e539cdca139191b754"
+        },
+        "packages::host::src::library::reconcile.test::drop_folder_scan_missing_state_and_fingerprint_relink_r0004_4_r0008_3::marks_deleted_game_as_missing_without_deleting_registration_save_data_or_game_patches_r0004_4": {
+          "file": "packages/host/src/library/reconcile.test.ts",
+          "body_hash": "e68ac3653b6552240f23ff666551183b8600305c64efc3685d2d4ed027b22c86"
+        }
+      }
+    },
+    "invariant.saves_last_writer_wins_no_delete": {
+      "verifier_symbols": {
+        "packages::host::src::http::app.test::host_http_access_control::serves_pin_protected_save_data_endpoints_with_no_delete_route_r0003_2_r0003_4": {
+          "file": "packages/host/src/http/app.test.ts",
+          "body_hash": "8fc1fb8bbdb25d467b9a0ae4cdd0919a551e5fa48fb36c7287121e7859e783d9"
+        },
+        "packages::host::src::saves::store.test::saves_store_r0003_2_r0003_3_r0003_4_r0008_1::allows_concurrent_overwrites_with_last_writer_wins_and_exposes_no_delete_method": {
+          "file": "packages/host/src/saves/store.test.ts",
+          "body_hash": "381da22421f1daa076622c7172750631f770e0147e31c8e171b4dca261df72ae"
+        }
+      }
+    },
+    "invariant.single_match_relink": {
+      "verifier_symbols": {
+        "packages::host::src::library::reconcile.test::drop_folder_scan_missing_state_and_fingerprint_relink_r0004_4_r0008_3::auto_relinks_when_a_single_missing_game_matches_fingerprint_preserving_game_id_and_saves_r0008_3": {
+          "file": "packages/host/src/library/reconcile.test.ts",
+          "body_hash": "5823084b9ddf70b72e398530c08decccf60a94f2dc33cd9709c12d26430ec17c"
+        },
+        "packages::host::src::library::reconcile.test::drop_folder_scan_missing_state_and_fingerprint_relink_r0004_4_r0008_3::does_not_auto_relink_when_1_missing_game_matches_2_new_folders_simultaneously_r0008_3": {
+          "file": "packages/host/src/library/reconcile.test.ts",
+          "body_hash": "be1c1cefaf9c802148e61b018cfb6a1648cb8f73d844e177a2f4ed74897eef5f"
+        },
+        "packages::host::src::library::reconcile.test::drop_folder_scan_missing_state_and_fingerprint_relink_r0004_4_r0008_3::does_not_auto_relink_when_multiple_missing_games_share_the_same_fingerprint_r0008_3": {
+          "file": "packages/host/src/library/reconcile.test.ts",
+          "body_hash": "e39eddb2d74acd0e1b5ce6d06bb4579dbfad06a125e6c14ffb94985d94c5db15"
+        }
+      }
+    },
+    "operation.host_delivery::inject_compat_scripts": {
+      "signatures": {
+        "packages::host::src::delivery::inject::injectCompatScripts": {
+          "file": "packages/host/src/delivery/inject.ts",
+          "signature_hash": "f10529efdebcf7db18e71b716fea6a7e79223455eee2935cd947ebcf54eb9519"
+        }
+      },
+      "verifier_symbols": {
+        "packages::host::src::delivery::inject.test::injectcompatscripts_r0006_3::ignores_commented_out_script_tags_and_preserves_leading_doctype": {
+          "file": "packages/host/src/delivery/inject.test.ts",
+          "body_hash": "06f09ebd7dfff2e5f501b631c215ac33a3ed2ba99ed23ee1530a6db823f6b052"
+        }
+      }
+    },
+    "operation.host_saves::save_slot": {
+      "signatures": {
+        "packages::host::src::saves::store::createSavesService": {
+          "file": "packages/host/src/saves/store.ts",
+          "signature_hash": "8319a51c6cb96d1a8877b51988b5b0e234a1c91a6dd86cc313631ebfd7e87160"
+        }
+      },
+      "verifier_symbols": {
+        "packages::host::src::saves::store.test::saves_store_r0003_2_r0003_3_r0003_4_r0008_1::rejects_unknown_game_ids_and_invalid_or_traversal_slot_names": {
+          "file": "packages/host/src/saves/store.test.ts",
+          "body_hash": "50574684f1bd0c1d74d03b3b6799a5616260561aec8c77151de5c1f87e88b875"
+        },
+        "packages::host::src::saves::store.test::saves_store_r0003_2_r0003_3_r0003_4_r0008_1::saves_loads_and_lists_slots_isolated_by_game_id": {
+          "file": "packages/host/src/saves/store.test.ts",
+          "body_hash": "7d4cdf61826f56615a8e24d63aabe7831dba08a3d3dea9e98037624a97cfbf7a"
+        }
+      }
+    }
+  }
+}

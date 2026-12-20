@@ -198,7 +198,7 @@ export function checkPackages(options: { rootDir: string }): CheckResult {
 }
 
 if (import.meta.main) {
-  const rootDir = resolve(import.meta.dir, "..");
+  const rootDir = resolve(import.meta.dir, "..", "..");
   const result = checkPackages({ rootDir });
 
   if (result.errors.length > 0) {

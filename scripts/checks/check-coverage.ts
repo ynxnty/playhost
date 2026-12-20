@@ -48,14 +48,14 @@ export const REGISTERED_CHECKS = new Set<string>([
   "ast-grep:R0010-2",
   "unit:settings-overlap",
   "ast-grep:R0012-1",
-  "depcruise+ast-grep:R0012-2",
-  "depcruise:R0012-3",
-  "depcruise:R0014-4",
-  "depcruise:R0014-5",
-  "depcruise+ast-grep:R0014-6",
-  "depcruise:R0015-1",
+  "ael+ast-grep:R0012-2",
+  "ael+ast-grep:R0012-3",
+  "ael+cycles:R0014-4",
+  "ast-grep:R0014-5",
+  "ael+ast-grep:R0014-6",
+  "ael:R0015-1",
   "ast-grep+unit:R0015-2",
-  "depcruise:R0015-3",
+  "ael:R0015-3",
   "e2e:save-sync-no-browser-storage",
   "ast-grep+unit:R0003-2",
   "ast-grep+e2e:R0003-3",
@@ -223,10 +223,10 @@ export function checkAdrCoverage(options: {
 }
 
 if (import.meta.main) {
-  const rootDir = resolve(import.meta.dir, "..");
+  const rootDir = resolve(import.meta.dir, "..", "..");
   const result = checkAdrCoverage({
     adrDir: join(rootDir, "docs", "adr"),
-    rulesPath: join(rootDir, "ael", "rules.json"),
+    rulesPath: join(rootDir, "scripts", "checks", "rules.json"),
     registeredChecks: REGISTERED_CHECKS,
   });
 

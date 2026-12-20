@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { verifyTestGameAssets } from "../scripts/generate-test-game-assets";
+import { verifyTestGameAssets } from "../generate-test-game-assets";
 
 export interface CheckResult {
   errors: string[];
@@ -143,7 +143,7 @@ export function checkFixtures(options: { rootDir: string }): CheckResult {
 }
 
 if (import.meta.main) {
-  const rootDir = resolve(import.meta.dir, "..");
+  const rootDir = resolve(import.meta.dir, "..", "..");
   const result = checkFixtures({ rootDir });
   if (result.errors.length > 0) {
     for (const error of result.errors) {

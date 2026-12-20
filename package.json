@@ -9,16 +9,17 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/contract/tsconfig.json && tsc --noEmit -p packages/host/tsconfig.json && tsc --noEmit -p packages/web/tsconfig.json && tsc --noEmit -p packages/compat/tsconfig.json",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "test": "bun test ael packages",
+    "test": "bun test scripts/checks packages",
     "test:e2e": "node ./node_modules/@playwright/test/cli.js test",
-    "ael": "./AEL.sh"
+    "check:ael": "ael check --strict",
+    "check:static": "bun scripts/checks/check-coverage.ts && bun scripts/checks/check-ci.ts && bun scripts/checks/check-packages.ts && bun scripts/checks/check-fixtures.ts && bun scripts/checks/check-cycles.ts && bunx --bun ast-grep scan",
+    "check:all": "bun run check:ael && bun run check:static && bun run build:compat && bun run test && bun run test:e2e"
   },
   "devDependencies": {
     "@ast-grep/cli": "^0.51.4",
     "@biomejs/biome": "^2.6.11",
     "@playwright/test": "^1.66.1",
     "@types/bun": "^1.5.0",
-    "dependency-cruiser": "^18.9.1",
     "typescript": "^6.0.3"
   }
 }

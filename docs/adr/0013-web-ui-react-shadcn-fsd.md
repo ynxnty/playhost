@@ -43,7 +43,7 @@ date: 2026-12-20
 
 ## 検査可能なルール（AEL 化の候補）
 
-- R0013-1：Web UI のパッケージは FSD のレイヤーの規則に違反しない（Steiger と dependency-cruiser で検査する）。
+- R0013-1：Web UI のパッケージは FSD のレイヤーの規則に違反しない（Steiger と AEL で検査する）。
 - R0013-2：スライスの内部ファイルを、そのスライスの外から直接 import しない（公開 API を通す）。
 - R0013-3：shadcn/ui の部品は `shared/ui` の中にだけ存在する。
 - R0013-4：互換パッチのコードは、React、shadcn/ui、Tailwind のいずれにも依存しない。

@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("checkCiWorkflow", () => {
-  test("passes for a workflow triggered on pull_request and push to main running ./AEL.sh", () => {
+  test("passes for a workflow triggered on pull_request and push to main running ael check --strict, check:static, and test:e2e", () => {
     const workflowPath = createWorkflow(`name: CI
 on:
   pull_request:
@@ -37,7 +37,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: ./AEL.sh
+      - run: ael check --no-daemon --strict
+      - run: bun run check:static
+      - run: bun run test:e2e
 `);
 
     const result = checkCiWorkflow({ workflowPath });
@@ -62,7 +64,9 @@ jobs:
   ael:
     runs-on: ubuntu-latest
     steps:
-      - run: ./AEL.sh
+      - run: ael check --strict
+      - run: bun run check:static
+      - run: bun run test:e2e
 `);
 
     const result = checkCiWorkflow({ workflowPath });
@@ -70,7 +74,7 @@ jobs:
     expect(result.errors.some((e) => e.includes("main"))).toBe(true);
   });
 
-  test("fails when AEL.sh step is missing or has continue-on-error: true", () => {
+  test("fails when ael check, check:static, test:e2e, or --strict is missing or ignored", () => {
     const missingAel = createWorkflow(`name: CI
 on:
   pull_request:
@@ -80,11 +84,11 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - run: bun test
+      - run: bun run test
 `);
     expect(
       checkCiWorkflow({ workflowPath: missingAel }).errors.some((e) =>
-        e.includes("AEL.sh"),
+        e.includes("ael check"),
       ),
     ).toBe(true);
 
@@ -98,13 +102,17 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - run: ./AEL.sh
+      - run: ael check
 `);
+    const ignoredResult = checkCiWorkflow({ workflowPath: ignoredAel });
     expect(
-      checkCiWorkflow({ workflowPath: ignoredAel }).errors.some((e) =>
-        e.includes("continue-on-error"),
-      ),
+      ignoredResult.errors.some((e) => e.includes("continue-on-error")),
     ).toBe(true);
+    expect(ignoredResult.errors.some((e) => e.includes("--strict"))).toBe(true);
+    expect(ignoredResult.errors.some((e) => e.includes("check:static"))).toBe(
+      true,
+    );
+    expect(ignoredResult.errors.some((e) => e.includes("test:e2e"))).toBe(true);
   });
 
   test("handles main-backup bypass, quoted main, and swallowed || true failures", () => {
@@ -117,7 +125,9 @@ jobs:
   ael:
     runs-on: ubuntu-latest
     steps:
-      - run: ./AEL.sh
+      - run: ael check --strict
+      - run: bun run check:static
+      - run: bun run test:e2e
 `);
     expect(
       checkCiWorkflow({ workflowPath: backupBranch }).errors.some((e) =>
@@ -135,7 +145,9 @@ jobs:
   ael:
     runs-on: ubuntu-latest
     steps:
-      - run: ./AEL.sh || true
+      - run: ael check --strict || true
+      - run: bun run check:static
+      - run: bun run test:e2e
 `);
     const quotedResult = checkCiWorkflow({ workflowPath: quotedMain });
     expect(quotedResult.errors.some((e) => e.includes("main"))).toBe(false);
@@ -156,7 +168,9 @@ jobs:
         with:
           node-version: 24
       - run: node ./node_modules/@playwright/test/cli.js install --with-deps chromium
-      - run: ./AEL.sh
+      - run: ael check --no-daemon --strict
+      - run: bun run check:static
+      - run: bun run test:e2e
 `);
     expect(checkCiWorkflow({ workflowPath: validPlaywright }).errors).toEqual(
       [],
@@ -171,7 +185,14 @@ jobs:
   ael:
     runs-on: ubuntu-latest
     steps:
-      - run: ./AEL.sh
+      - run: ael check --strict
+      - run: bun run check:static
+      - run: bun run test:e2e
+      - run: ael check --strict && node evil.js
+      - run: "node quoted.js"
+      - run: |
+          /usr/bin/node multiline.js
+          corepack enable
   test:
     runs-on: ubuntu-latest
     steps:
@@ -187,8 +208,16 @@ jobs:
     expect(badResult.errors.some((e) => e.includes("npm test"))).toBe(true);
     expect(badResult.errors.some((e) => e.includes("npx tsc"))).toBe(true);
     expect(badResult.errors.some((e) => e.includes("setup-node"))).toBe(true);
+    expect(badResult.errors.some((e) => e.includes("node evil.js"))).toBe(true);
+    expect(badResult.errors.some((e) => e.includes("node quoted.js"))).toBe(
+      true,
+    );
+    expect(
+      badResult.errors.some((e) => e.includes("/usr/bin/node multiline.js")),
+    ).toBe(true);
+    expect(badResult.errors.some((e) => e.includes("corepack"))).toBe(true);
 
-    const bypassAttempts = createWorkflow(`name: CI
+    const sneakyNode = createWorkflow(`name: CI
 on:
   pull_request:
   push:
@@ -197,22 +226,37 @@ jobs:
   ael:
     runs-on: ubuntu-latest
     steps:
-      - run: ./AEL.sh && node evil.js
-      - run: "node quoted.js"
-      - run: |
-          /usr/bin/node multiline.js
-          corepack enable
+      - uses: actions/setup-node@v4
+      - run: ael check --strict $(node evil.js)
+      - run: node evil.js --tag=playwright
+      - run: echo "bun run check:static"
+      - run: bun run test:e2e
 `);
-    const bypassResult = checkCiWorkflow({ workflowPath: bypassAttempts });
-    expect(bypassResult.errors.some((e) => e.includes("node evil.js"))).toBe(
-      true,
-    );
-    expect(bypassResult.errors.some((e) => e.includes("node quoted.js"))).toBe(
-      true,
-    );
+    const sneakyResult = checkCiWorkflow({ workflowPath: sneakyNode });
     expect(
-      bypassResult.errors.some((e) => e.includes("/usr/bin/node multiline.js")),
+      sneakyResult.errors.some((e) => e.includes("command substitution")),
     ).toBe(true);
-    expect(bypassResult.errors.some((e) => e.includes("corepack"))).toBe(true);
+    expect(
+      sneakyResult.errors.some((e) => e.includes("--tag=playwright")),
+    ).toBe(true);
+    expect(
+      sneakyResult.errors.some((e) => e.includes("bun run check:static")),
+    ).toBe(true);
+
+    const setupNodeNoE2e = createWorkflow(`name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  ael:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+      - run: ael check --strict
+      - run: bun run check:static
+`);
+    const noE2eResult = checkCiWorkflow({ workflowPath: setupNodeNoE2e });
+    expect(noE2eResult.errors.some((e) => e.includes("setup-node"))).toBe(true);
   });
 });

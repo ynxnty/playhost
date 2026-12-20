@@ -127,7 +127,7 @@
   "R0009-2": {
     "status": "enforced",
     "check": "ci-workflow",
-    "description": "CI が PR と main への push で AEL.sh を実行する"
+    "description": "CI が PR と main への push で ael check --strict / ael diff / 補完チェック / E2E を実行する"
   },
   "R0009-3": {
     "status": "enforced",
@@ -171,12 +171,12 @@
   },
   "R0012-2": {
     "status": "enforced",
-    "check": "depcruise+ast-grep:R0012-2",
+    "check": "ael+ast-grep:R0012-2",
     "description": "互換パッチは Node 組み込み / bun:* / Bun.* を参照しない"
   },
   "R0012-3": {
     "status": "enforced",
-    "check": "depcruise:R0012-3",
+    "check": "ael+ast-grep:R0012-3",
     "description": "ホストは互換パッチのコードを実行時に import しない"
   },
   "R0012-4": {
@@ -241,22 +241,22 @@
   },
   "R0014-4": {
     "status": "enforced",
-    "check": "depcruise:R0014-4",
+    "check": "ael+cycles:R0014-4",
     "description": "host/src の依存は http → ドメインモジュール → runtime の一方通行"
   },
   "R0014-5": {
     "status": "enforced",
-    "check": "depcruise:R0014-5",
+    "check": "ast-grep:R0014-5",
     "description": "ドメインモジュールの内部ファイルを外から直接 import しない"
   },
   "R0014-6": {
     "status": "enforced",
-    "check": "depcruise+ast-grep:R0014-6",
+    "check": "ael+ast-grep:R0014-6",
     "description": "ファイルシステムと Bun 固有 API を呼んでよいのは runtime/ のみ"
   },
   "R0015-1": {
     "status": "enforced",
-    "check": "depcruise:R0015-1",
+    "check": "ael:R0015-1",
     "description": "compat/src の関心ごとモジュールは互いに import しない"
   },
   "R0015-2": {
@@ -266,7 +266,7 @@
   },
   "R0015-3": {
     "status": "enforced",
-    "check": "depcruise:R0015-3",
+    "check": "ael:R0015-3",
     "description": "mv.ts と mz.ts の相互 import を禁止"
   },
   "R0016-1": {

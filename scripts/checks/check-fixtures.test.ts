@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { generateTestGameAssets } from "../scripts/generate-test-game-assets";
+import { generateTestGameAssets } from "../generate-test-game-assets";
 import { checkFixtures } from "./check-fixtures";
 
 const tempDirs: string[] = [];
