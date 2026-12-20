@@ -167,4 +167,21 @@ describe("checkPackages", () => {
     const result = checkPackages({ rootDir });
     expect(result.errors.filter((e) => e.includes("R0005-2")).length).toBe(2);
   });
+
+  test("rejects archive extraction packages in host manifest (R0004-3)", () => {
+    const rootDir = createWorkspace(
+      validWorkspace({
+        host: {
+          name: "@playhost/host",
+          dependencies: {
+            "@playhost/contract": "workspace:*",
+            "adm-zip": "^0.5.0",
+            yauzl: "^3.0.0",
+          },
+        },
+      }),
+    );
+    const result = checkPackages({ rootDir });
+    expect(result.errors.filter((e) => e.includes("R0004-3")).length).toBe(2);
+  });
 });

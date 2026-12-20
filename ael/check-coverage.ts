@@ -21,6 +21,15 @@ export interface CheckResult {
 }
 
 export const REGISTERED_CHECKS = new Set<string>([
+  "unit:readonly-game-folder",
+  "unit:data-dir-only-storage",
+  "unit:engine-enum-mv-mz",
+  "ast-grep:R0002-2",
+  "ast-grep:R0004-1",
+  "unit:register-loopback-only",
+  "ast-grep+pkg:R0004-3",
+  "unit:game-id-storage-path",
+  "ast-grep:R0008-2",
   "adr-coverage",
   "ci-workflow",
   "packages-layout",

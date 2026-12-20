@@ -1,0 +1,43 @@
+id: R0004-3-no-archive-extraction
+language: TypeScript
+severity: error
+message: "R0004-3: Host must not import or use archive extraction libraries"
+files:
+  - "packages/host/**/*.ts"
+ignores:
+  - "packages/host/**/*.test.ts"
+rule:
+  any:
+    - all:
+        - kind: import_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"](adm-zip|yauzl|unzipper|jszip|fflate|extract-zip|node-7z|7zip-min|tar|tar-fs|decompress|unrar|node-unrar-js)(/|$|[''"])'
+    - all:
+        - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"](adm-zip|yauzl|unzipper|jszip|fflate|extract-zip|node-7z|7zip-min|tar|tar-fs|decompress|unrar|node-unrar-js)(/|$|[''"])'
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+            - has:
+                field: function
+                kind: member_expression
+                regex: "^import\\.meta\\.require$"
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                - kind: template_string
+              regex: '^[''"`](adm-zip|yauzl|unzipper|jszip|fflate|extract-zip|node-7z|7zip-min|tar|tar-fs|decompress|unrar|node-unrar-js)(/|$|[''"`])'
