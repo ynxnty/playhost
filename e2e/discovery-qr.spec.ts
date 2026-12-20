@@ -192,6 +192,8 @@ test.describe("Discovery QR code and loopback-only E2E (Issue #10)", () => {
     });
     await ipadPage.goto(`${host.info.url}${qrPath}`);
     await ipadPage.waitForURL(`${host.info.url}/pin`);
+    await expect(ipadPage.locator('[data-testid="pin-page"]')).toBeVisible();
+    await expect(ipadPage.locator("#pin-input")).toBeVisible();
     forceUnauthenticated = false;
     await ipadPage.locator("#pin-input").fill(host.info.pin);
     await ipadPage.locator('button[type="submit"]').tap();
