@@ -11,14 +11,38 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Install AEL v0.3.0
+        run: |
+          set -euo pipefail
+          AEL_VERSION="v0.3.0"
+          ASSET="ael-x86_64-unknown-linux-gnu.tar.gz"
+          BASE_URL="https://github.com/0xff-ai/ael/releases/download/${AEL_VERSION}"
+          TMP_DIR="$(mktemp -d)"
+          curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP_DIR}/${ASSET}"
+          curl -fsSL "${BASE_URL}/SHA256SUMS" -o "${TMP_DIR}/SHA256SUMS"
+          (cd "${TMP_DIR}" && grep " ${ASSET}$" SHA256SUMS | sha256sum -c -)
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "${TMP_DIR}/${ASSET}" -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          rm -rf "${TMP_DIR}"
       - run: bun install --frozen-lockfile
       - run: node ./node_modules/@playwright/test/cli.js install --with-deps chromium
       - run: bun run build:compat
-      - run: ./AEL.sh
+      - name: Run AEL architecture check
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ] && git cat-file -e origin/main:.ael/kcl.mod 2>/dev/null; then
+            ael diff --no-daemon --base origin/main --fail-on-breaking HEAD
+          fi
+          ael check --no-daemon --allow-spec-edit --strict
+      - run: bun run check:static
+      - run: bun run test:e2e
 
   test:
     runs-on: ubuntu-latest
