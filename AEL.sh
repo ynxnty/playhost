@@ -23,7 +23,7 @@ bunx --bun ast-grep scan
 echo "==> [R0010-3] Running host settings overlap unit tests"
 bun test packages/host/src/runtime/settings.test.ts
 
-echo "==> [R0001-1, R0001-2, R0002-1, R0008-1] Running library and storage-path unit tests"
+echo "==> [R0001-1, R0001-2, R0002-1, R0004-4, R0008-1, R0008-3] Running library and storage-path unit tests"
 bun test packages/host/src/runtime/data-dir.test.ts packages/host/src/library/
 
 echo "==> [R0004-2, R0005-1, R0005-3, R0005-4] Running access and HTTP security unit tests"

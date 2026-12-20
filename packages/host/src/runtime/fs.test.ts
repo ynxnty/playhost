@@ -1,12 +1,20 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   ensureDir,
+  listSubdirectories,
   pathExists,
   readJsonFile,
   readTextFile,
+  watchDirectory,
   writeJsonFile,
 } from "./fs";
 
@@ -62,5 +70,47 @@ describe("runtime/fs", () => {
     expect(await readJsonFile<{ version: number }>(target)).toEqual({
       version: 2,
     });
+  });
+
+  test("listSubdirectories returns only direct sorted subdirectories and [] for missing roots", () => {
+    const base = realpathSync(makeTempDir());
+    expect(listSubdirectories(join(base, "missing"))).toEqual([]);
+
+    mkdirSync(join(base, "zeta"), { recursive: true });
+    mkdirSync(join(base, "alpha", "nested"), { recursive: true });
+    writeFileSync(join(base, "file.txt"), "hello", "utf8");
+
+    expect(listSubdirectories(base)).toEqual([
+      join(base, "alpha"),
+      join(base, "zeta"),
+    ]);
+  });
+
+  test("watchDirectory invokes callback on change and stops cleanly on close", async () => {
+    const base = realpathSync(makeTempDir());
+    let calls = 0;
+    const handle = watchDirectory(
+      base,
+      () => {
+        calls += 1;
+      },
+      { debounceMs: 10, pollIntervalMs: 40 },
+    );
+
+    try {
+      mkdirSync(join(base, "new-folder"));
+      const deadline = Date.now() + 1500;
+      while (Date.now() < deadline && calls === 0) {
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      expect(calls).toBeGreaterThanOrEqual(1);
+    } finally {
+      handle.close();
+    }
+
+    const callsAfterClose = calls;
+    mkdirSync(join(base, "after-close"));
+    await new Promise((r) => setTimeout(r, 120));
+    expect(calls).toBe(callsAfterClose);
   });
 });

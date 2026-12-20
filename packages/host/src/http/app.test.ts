@@ -313,4 +313,57 @@ describe("host HTTP access control", () => {
     expect(badRes.status).toBe(422);
     expect(await badRes.json()).toEqual({ error: "unsupported_engine" });
   });
+
+  test("exposes relink-candidates and relink confirmation only to loopback", async () => {
+    const { root, app, pin } = await makeTestApp();
+    const verifyRes = await app.request(
+      "http://playhost.local/api/access/verify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      },
+      { remoteAddress: "192.168.1.85" },
+    );
+    const cookiePair =
+      (verifyRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+
+    const remoteCandidates = await app.request(
+      "http://playhost.local/api/library/relink-candidates",
+      { headers: { Cookie: cookiePair } },
+      { remoteAddress: "192.168.1.85" },
+    );
+    expect(remoteCandidates.status).toBe(403);
+
+    const remoteRelink = await app.request(
+      "http://playhost.local/api/library/relink",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookiePair },
+        body: JSON.stringify({ gameId: "missing", folderPath: root }),
+      },
+      { remoteAddress: "192.168.1.85" },
+    );
+    expect(remoteRelink.status).toBe(403);
+
+    const localCandidates = await app.request(
+      "http://localhost/api/library/relink-candidates",
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(localCandidates.status).toBe(200);
+    expect(await localCandidates.json()).toEqual({ candidates: [] });
+
+    const localMissing = await app.request(
+      "http://localhost/api/library/relink",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gameId: "no-such-id", folderPath: root }),
+      },
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(localMissing.status).toBe(404);
+    expect(await localMissing.json()).toEqual({ error: "game_not_found" });
+  });
 });
