@@ -65,8 +65,27 @@ const FORBIDDEN_HOST_EXPOSURE_PACKAGES = [
   "bore",
 ] as const;
 
-function isForbiddenExposurePackage(depName: string): boolean {
-  return FORBIDDEN_HOST_EXPOSURE_PACKAGES.some((forbidden) =>
+const FORBIDDEN_HOST_ARCHIVE_PACKAGES = [
+  "adm-zip",
+  "yauzl",
+  "unzipper",
+  "jszip",
+  "fflate",
+  "extract-zip",
+  "node-7z",
+  "7zip-min",
+  "tar",
+  "tar-fs",
+  "decompress",
+  "unrar",
+  "node-unrar-js",
+] as const;
+
+function matchesForbiddenPackage(
+  depName: string,
+  blocklist: readonly string[],
+): boolean {
+  return blocklist.some((forbidden) =>
     forbidden.endsWith("/")
       ? depName.startsWith(forbidden)
       : depName === forbidden,
@@ -138,9 +157,21 @@ export function checkPackages(options: { rootDir: string }): CheckResult {
       for (const [depName, specifier] of Object.entries(
         deps as Record<string, unknown>,
       )) {
-        if (pkg === "host" && isForbiddenExposurePackage(depName)) {
+        if (
+          pkg === "host" &&
+          matchesForbiddenPackage(depName, FORBIDDEN_HOST_EXPOSURE_PACKAGES)
+        ) {
           errors.push(
             `[R0005-2] packages/host/package.json (${field}) must not depend on external exposure package ${depName}`,
+          );
+          continue;
+        }
+        if (
+          pkg === "host" &&
+          matchesForbiddenPackage(depName, FORBIDDEN_HOST_ARCHIVE_PACKAGES)
+        ) {
+          errors.push(
+            `[R0004-3] packages/host/package.json (${field}) must not depend on archive extraction package ${depName}`,
           );
           continue;
         }
@@ -162,7 +193,7 @@ export function checkPackages(options: { rootDir: string }): CheckResult {
   return {
     errors,
     warnings: [],
-    summary: `Packages check: ${EXPECTED_PACKAGES.length} packages verified (R0005-2, R0014-1, R0014-2, R0014-3)`,
+    summary: `Packages check: ${EXPECTED_PACKAGES.length} packages verified (R0004-3, R0005-2, R0014-1, R0014-2, R0014-3)`,
   };
 }
 

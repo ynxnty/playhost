@@ -1,0 +1,27 @@
+id: R0008-2-single-game-id-generator
+language: TypeScript
+severity: error
+message: "R0008-2: Game ID generation must exist only in packages/host/src/library/game-id.ts"
+files:
+  - "packages/host/src/**/*.ts"
+ignores:
+  - "packages/host/src/library/game-id.ts"
+  - "packages/host/src/**/*.test.ts"
+rule:
+  any:
+    - kind: function_declaration
+      has:
+        field: name
+        regex: "^generateGameId$"
+    - kind: variable_declarator
+      has:
+        field: name
+        regex: "^generateGameId$"
+    - kind: method_definition
+      has:
+        field: name
+        regex: "^generateGameId$"
+    - kind: identifier
+      regex: "^randomUUID$"
+    - kind: property_identifier
+      regex: "^randomUUID$"

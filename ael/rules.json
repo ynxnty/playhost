@@ -1,12 +1,12 @@
 {
   "R0001-1": {
-    "status": "planned",
-    "issue": 3,
+    "status": "enforced",
+    "check": "unit:readonly-game-folder",
     "description": "ゲームフォルダへの書き込み・削除・名前変更・権限変更を禁止"
   },
   "R0001-2": {
-    "status": "planned",
-    "issue": 3,
+    "status": "enforced",
+    "check": "unit:data-dir-only-storage",
     "description": "ホストが生成するデータの保存先は専用データディレクトリに限る"
   },
   "R0001-3": {
@@ -15,13 +15,13 @@
     "description": "互換パッチの適用は配信層でのみ行う"
   },
   "R0002-1": {
-    "status": "planned",
-    "issue": 3,
+    "status": "enforced",
+    "check": "unit:engine-enum-mv-mz",
     "description": "エンジン種別の型・列挙値は MV と MZ のみ"
   },
   "R0002-2": {
-    "status": "planned",
-    "issue": 3,
+    "status": "enforced",
+    "check": "ast-grep:R0002-2",
     "description": "MV/MZ 固有ファイル名の参照はエンジン判定と互換パッチのみ"
   },
   "R0003-1": {
@@ -45,18 +45,18 @@
     "description": "明示的操作を除きセーブデータを削除する経路が存在しない"
   },
   "R0004-1": {
-    "status": "planned",
-    "issue": 3,
+    "status": "enforced",
+    "check": "ast-grep:R0004-1",
     "description": "HTTP API にファイルアップロードのエンドポイントが存在しない"
   },
   "R0004-2": {
-    "status": "planned",
-    "issue": 3,
+    "status": "enforced",
+    "check": "unit:register-loopback-only",
     "description": "パス指定登録のエンドポイントはループバックのみ受け付ける"
   },
   "R0004-3": {
-    "status": "planned",
-    "issue": 3,
+    "status": "enforced",
+    "check": "ast-grep+pkg:R0004-3",
     "description": "ホストは zip/exe/7z などのアーカイブ展開処理やライブラリを持たない"
   },
   "R0004-4": {
@@ -105,13 +105,13 @@
     "description": "個別パッチの宣言はスキーマ検証し未知の操作を拒否する"
   },
   "R0008-1": {
-    "status": "planned",
-    "issue": 3,
+    "status": "enforced",
+    "check": "unit:game-id-storage-path",
     "description": "セーブデータと個別パッチの保存場所はゲーム ID のみで決定する"
   },
   "R0008-2": {
-    "status": "planned",
-    "issue": 3,
+    "status": "enforced",
+    "check": "ast-grep:R0008-2",
     "description": "ゲーム ID 生成処理は library モジュール内の1か所のみ"
   },
   "R0008-3": {

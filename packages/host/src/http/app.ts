@@ -1,13 +1,30 @@
-import { PinVerifyRequestSchema } from "@playhost/contract";
+import {
+  PinVerifyRequestSchema,
+  RegisterGameRequestSchema,
+} from "@playhost/contract";
 import { Hono } from "hono";
 import type { AccessService } from "../access";
-import { createAccessMiddleware, type HostEnv } from "./middleware";
+import {
+  AlreadyRegisteredError,
+  GameFolderOverlapError,
+  InvalidGameFolderError,
+  InvalidSystemJsonError,
+  type LibraryService,
+  toPublicGameSummary,
+  UnsupportedEngineError,
+} from "../library";
+import {
+  createAccessMiddleware,
+  type HostEnv,
+  requireLoopback,
+} from "./middleware";
 
 export function createHostApp(options: {
   accessService: AccessService;
+  libraryService?: LibraryService;
   registerRoutes?: (app: Hono<HostEnv>) => void;
 }) {
-  const { accessService, registerRoutes } = options;
+  const { accessService, libraryService, registerRoutes } = options;
   const app = new Hono<HostEnv>()
     .use("*", createAccessMiddleware(accessService))
     .get("/api/access/status", (c) => {
@@ -56,6 +73,53 @@ export function createHostApp(options: {
 
       c.header("Set-Cookie", result.setCookieHeader);
       return c.json({ ok: true as const }, 200);
+    })
+    .get("/api/library", (c) => {
+      if (!libraryService) {
+        return c.json({ error: "not_configured" as const }, 503);
+      }
+      return c.json(
+        { games: libraryService.listGames().map(toPublicGameSummary) },
+        200,
+      );
+    })
+    .post("/api/library/register", requireLoopback, async (c) => {
+      if (!libraryService) {
+        return c.json({ error: "not_configured" as const }, 503);
+      }
+      const contentType = c.req.header("content-type") ?? "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        return c.json({ error: "invalid_content_type" as const }, 415);
+      }
+      const body = await c.req.json().catch(() => null);
+      const parsed = RegisterGameRequestSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json({ error: "invalid_path" as const }, 400);
+      }
+
+      try {
+        const game = await libraryService.registerByPath(
+          parsed.data.folderPath,
+        );
+        return c.json({ game }, 201);
+      } catch (error) {
+        if (error instanceof InvalidGameFolderError) {
+          return c.json({ error: "invalid_path" as const }, 400);
+        }
+        if (error instanceof GameFolderOverlapError) {
+          return c.json({ error: "data_dir_overlap" as const }, 400);
+        }
+        if (error instanceof UnsupportedEngineError) {
+          return c.json({ error: "unsupported_engine" as const }, 422);
+        }
+        if (error instanceof InvalidSystemJsonError) {
+          return c.json({ error: "invalid_system_json" as const }, 422);
+        }
+        if (error instanceof AlreadyRegisteredError) {
+          return c.json({ error: "already_registered" as const }, 409);
+        }
+        throw error;
+      }
     });
 
   registerRoutes?.(app as unknown as Hono<HostEnv>);

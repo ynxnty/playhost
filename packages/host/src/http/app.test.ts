@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -7,6 +13,7 @@ import {
   PIN_LOCKOUT_DURATION_MS,
   PIN_MAX_FAILED_ATTEMPTS,
 } from "../access";
+import { createLibraryService } from "../library";
 import { resolveDataDir } from "../runtime";
 import { createHostApp } from "./app";
 import { requireLoopback } from "./middleware";
@@ -22,14 +29,17 @@ async function makeTestApp() {
     dataDir,
     now: () => nowMs,
   });
+  const libraryService = await createLibraryService({ dataDir });
   const app = createHostApp({
     accessService,
+    libraryService,
     registerRoutes(hono) {
       hono.get("/games/game-1/img/title.png", (c) => c.text("image-bytes"));
       hono.post("/api/host-only", requireLoopback, (c) => c.json({ ok: true }));
     },
   });
   return {
+    root,
     app,
     pin: accessService.getPin(),
     advanceTime: (ms: number) => {
@@ -216,5 +226,91 @@ describe("host HTTP access control", () => {
       { remoteAddress: "192.168.1.70" },
     );
     expect(okRes.status).toBe(200);
+  });
+
+  test("registers MV/MZ games only from loopback and rejects non-loopback even with PIN (R0004-2)", async () => {
+    const { root, app, pin } = await makeTestApp();
+    const rawMvDir = join(root, "mv-sample");
+    mkdirSync(join(rawMvDir, "js"), { recursive: true });
+    mkdirSync(join(rawMvDir, "data"), { recursive: true });
+    writeFileSync(join(rawMvDir, "index.html"), "<html></html>", "utf8");
+    writeFileSync(join(rawMvDir, "js", "rpg_core.js"), "// core", "utf8");
+    writeFileSync(
+      join(rawMvDir, "data", "System.json"),
+      JSON.stringify({ gameTitle: "HTTP MV" }),
+      "utf8",
+    );
+    const mvDir = realpathSync(rawMvDir);
+
+    const verifyRes = await app.request(
+      "http://playhost.local/api/access/verify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      },
+      { remoteAddress: "192.168.1.80" },
+    );
+    const cookiePair =
+      (verifyRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+
+    // Non-loopback with valid PIN cookie is rejected with 403.
+    const remoteReg = await app.request(
+      "http://playhost.local/api/library/register",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: cookiePair,
+        },
+        body: JSON.stringify({ folderPath: mvDir }),
+      },
+      { remoteAddress: "192.168.1.80" },
+    );
+    expect(remoteReg.status).toBe(403);
+    expect(await remoteReg.json()).toEqual({ error: "loopback_only" });
+
+    // Loopback succeeds with 201 and GET /api/library returns the game.
+    const localReg = await app.request(
+      "http://localhost/api/library/register",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folderPath: mvDir }),
+      },
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(localReg.status).toBe(201);
+    const regBody = (await localReg.json()) as { game: { title: string } };
+    expect(regBody.game.title).toBe("HTTP MV");
+
+    const listRes = await app.request(
+      "http://playhost.local/api/library",
+      { headers: { Cookie: cookiePair } },
+      { remoteAddress: "192.168.1.80" },
+    );
+    expect(listRes.status).toBe(200);
+    const listBody = (await listRes.json()) as {
+      games: Record<string, unknown>[];
+    };
+    expect(listBody.games.map((g) => g.title)).toEqual(["HTTP MV"]);
+    // Host filesystem paths must never be exposed via LAN-accessible GET /api/library.
+    expect(listBody.games[0]).not.toHaveProperty("folderPath");
+    expect(listBody.games[0]).not.toHaveProperty("contentRootPath");
+
+    // Non-MV/MZ folder returns 422.
+    const emptyDir = join(root, "empty");
+    mkdirSync(emptyDir, { recursive: true });
+    const badRes = await app.request(
+      "http://localhost/api/library/register",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folderPath: emptyDir }),
+      },
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(badRes.status).toBe(422);
+    expect(await badRes.json()).toEqual({ error: "unsupported_engine" });
   });
 });

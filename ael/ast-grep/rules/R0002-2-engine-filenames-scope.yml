@@ -1,0 +1,14 @@
+id: R0002-2-engine-filenames-scope
+language: TypeScript
+severity: error
+message: "R0002-2: MV/MZ core script filenames may only be referenced in library/detect.ts or compat patches"
+files:
+  - "packages/host/src/**/*.ts"
+ignores:
+  - "packages/host/src/library/detect.ts"
+  - "packages/host/src/**/*.test.ts"
+rule:
+  any:
+    - kind: string
+    - kind: template_string
+  regex: "(rpg|rmmz)_(core|managers|objects|scenes|sprites|windows)\\.js"

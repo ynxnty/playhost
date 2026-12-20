@@ -111,3 +111,39 @@ export function isOverlappingPath(pathA: string, pathB: string): boolean {
   const normB = normalizePathForComparison(pathB);
   return isSameOrDescendant(normA, normB) || isSameOrDescendant(normB, normA);
 }
+
+const SAFE_GAME_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+
+export function assertSafeGameId(gameId: string): string {
+  if (!SAFE_GAME_ID_PATTERN.test(gameId)) {
+    throw new Error(`Invalid game ID: "${gameId}"`);
+  }
+  return gameId;
+}
+
+export function resolveLibraryFilePath(dataDir?: string): string {
+  const base = resolveDataDir(
+    dataDir !== undefined ? { overrideDir: dataDir } : undefined,
+  );
+  return join(base, "library.json");
+}
+
+/**
+ * Resolves the save-data directory strictly from Game ID inside the data directory (R0001-2, R0008-1).
+ */
+export function resolveGameSavesDir(gameId: string, dataDir?: string): string {
+  const base = resolveDataDir(
+    dataDir !== undefined ? { overrideDir: dataDir } : undefined,
+  );
+  return join(base, "saves", assertSafeGameId(gameId));
+}
+
+/**
+ * Resolves the per-game patch directory strictly from Game ID inside the data directory (R0001-2, R0008-1).
+ */
+export function resolveGamePatchDir(gameId: string, dataDir?: string): string {
+  const base = resolveDataDir(
+    dataDir !== undefined ? { overrideDir: dataDir } : undefined,
+  );
+  return join(base, "patches", assertSafeGameId(gameId));
+}

@@ -1,9 +1,42 @@
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
-import { dirname } from "node:path";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { dirname, resolve } from "node:path";
+import { expandHomePath } from "./data-dir";
 
 export function pathExists(targetPath: string): boolean {
   return existsSync(targetPath);
+}
+
+export function isDirectory(targetPath: string): boolean {
+  try {
+    return statSync(targetPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+export function isFile(targetPath: string): boolean {
+  try {
+    return statSync(targetPath).isFile();
+  } catch {
+    return false;
+  }
+}
+
+export function resolveCanonicalPath(targetPath: string): string {
+  const expanded = resolve(expandHomePath(targetPath));
+  if (existsSync(expanded)) {
+    return realpathSync(expanded);
+  }
+  return expanded;
 }
 
 export function ensureDir(dirPath: string): void {
