@@ -46,33 +46,42 @@ export function listSubdirectories(dirPath: string): string[] {
   if (!isDirectory(canonical)) {
     return [];
   }
-  return readdirSync(canonical, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => resolveCanonicalPath(join(canonical, entry.name)))
+  return readdirSync(canonical)
+    .map((name) => join(canonical, name))
+    .filter((fullPath) => isDirectory(fullPath))
+    .map((fullPath) => resolveCanonicalPath(fullPath))
     .sort();
 }
 
-function snapshotDirectoryState(dirPath: string): string {
+function snapshotDirectoryTree(dirPath: string, maxDepth = 2): string {
   if (!isDirectory(dirPath)) {
     return "missing";
   }
-  const entries = readdirSync(dirPath, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((entry) => {
-      const fullPath = join(dirPath, entry.name);
-      let mtimeMs = 0;
+  const parts: string[] = [];
+  const walk = (current: string, depth: number, prefix: string): void => {
+    let names: string[];
+    try {
+      names = readdirSync(current).sort();
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      const fullPath = join(current, name);
+      const rel = prefix ? `${prefix}/${name}` : name;
+      let stat: ReturnType<typeof statSync>;
       try {
-        mtimeMs = statSync(fullPath).mtimeMs;
+        stat = statSync(fullPath);
       } catch {
-        mtimeMs = -1;
+        continue;
       }
-      const hasSystem =
-        entry.isDirectory() &&
-        (isFile(join(fullPath, "data", "System.json")) ||
-          isFile(join(fullPath, "www", "data", "System.json")));
-      return `${entry.name}:${entry.isDirectory() ? "d" : "f"}:${mtimeMs}:${hasSystem ? 1 : 0}`;
-    });
-  return entries.join("|");
+      parts.push(`${rel}:${stat.isDirectory() ? "d" : "f"}:${stat.mtimeMs}`);
+      if (stat.isDirectory() && depth < maxDepth) {
+        walk(fullPath, depth + 1, rel);
+      }
+    }
+  };
+  walk(dirPath, 0, "");
+  return parts.join("|");
 }
 
 export function watchDirectory(
@@ -110,12 +119,12 @@ export function watchDirectory(
 
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   if (pollIntervalMs > 0) {
-    let lastSnapshot = snapshotDirectoryState(canonical);
+    let lastSnapshot = snapshotDirectoryTree(canonical);
     pollTimer = setInterval(() => {
       if (closed) {
         return;
       }
-      const nextSnapshot = snapshotDirectoryState(canonical);
+      const nextSnapshot = snapshotDirectoryTree(canonical);
       if (nextSnapshot !== lastSnapshot) {
         lastSnapshot = nextSnapshot;
         scheduleChange();
