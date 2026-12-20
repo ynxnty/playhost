@@ -102,7 +102,10 @@ export function createDeliveryService(options: {
       if (!bytes) {
         return null;
       }
-      const cacheControl = normalized.startsWith("assets/")
+      const isHashedViteAsset = /^assets\/.*-[A-Za-z0-9_-]{8,}\.[^/]+$/.test(
+        normalized,
+      );
+      const cacheControl = isHashedViteAsset
         ? "public, max-age=31536000, immutable"
         : "no-cache";
       return {

@@ -101,6 +101,7 @@ export function createHostApp(options: {
       return toAssetResponse(asset);
     })
     .get("/api/access/status", (c) => {
+      c.header("Cache-Control", "no-store");
       return c.json({
         authenticated: c.get("authenticated"),
         isLoopback: c.get("isLoopback"),
@@ -151,6 +152,7 @@ export function createHostApp(options: {
       if (!libraryService) {
         return c.json({ error: "not_configured" as const }, 503);
       }
+      c.header("Cache-Control", "no-store");
       return c.json(
         { games: libraryService.listGames().map(toPublicGameSummary) },
         200,
@@ -198,6 +200,7 @@ export function createHostApp(options: {
       if (!libraryService) {
         return c.json({ error: "not_configured" as const }, 503);
       }
+      c.header("Cache-Control", "no-store");
       return c.json(
         { candidates: libraryService.getPendingRelinkCandidates() },
         200,
@@ -280,7 +283,9 @@ export function createHostApp(options: {
       if (!asset) {
         return c.json({ error: "not_found" as const }, 404);
       }
-      await libraryService?.markGamePlayed(gameId);
+      if (c.req.method === "GET") {
+        await libraryService?.markGamePlayed(gameId);
+      }
       return toAssetResponse(asset);
     })
     .get("/games/:gameId/*", async (c) => {

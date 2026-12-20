@@ -139,10 +139,11 @@ describe("createDeliveryService (R0001-3, R0006-3, R0012-3)", () => {
       "utf8",
     );
     writeFileSync(
-      join(webDistDir, "assets", "app-abc123.js"),
+      join(webDistDir, "assets", "app-abc12345.js"),
       "console.log(1);",
       "utf8",
     );
+    writeFileSync(join(webDistDir, "assets", "icon-192.png"), "png", "utf8");
     writeFileSync(join(outer, "secret.txt"), "nope", "utf8");
 
     const libraryService = await createLibraryService({ dataDir });
@@ -162,9 +163,13 @@ describe("createDeliveryService (R0001-3, R0006-3, R0012-3)", () => {
     );
     expect(manifest?.cacheControl).toBe("no-cache");
 
-    const hashedJs = await delivery.serveWebAsset("assets/app-abc123.js");
+    const hashedJs = await delivery.serveWebAsset("assets/app-abc12345.js");
     expect(hashedJs?.contentType).toBe("application/javascript; charset=utf-8");
     expect(hashedJs?.cacheControl).toBe("public, max-age=31536000, immutable");
+
+    const unhashedIcon = await delivery.serveWebAsset("assets/icon-192.png");
+    expect(unhashedIcon?.contentType).toBe("image/png");
+    expect(unhashedIcon?.cacheControl).toBe("no-cache");
 
     expect(await delivery.serveWebAsset("../secret.txt")).toBeNull();
     expect(await delivery.serveWebAsset("")).toBeNull();

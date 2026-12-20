@@ -710,6 +710,8 @@ describe("host HTTP access control", () => {
       JSON.stringify({ name: "App", display: "standalone" }),
     );
     writeFileSync(join(webDistDir, "assets", "app.js"), "/* bundle */");
+    writeFileSync(join(webDistDir, "assets", "apple-touch-icon.png"), "png");
+    writeFileSync(join(webDistDir, "favicon.ico"), "ico");
 
     const gameDir = join(root, "mv-game");
     mkdirSync(join(gameDir, "js"), { recursive: true });
@@ -813,6 +815,29 @@ describe("host HTTP access control", () => {
         })
       ).status,
     ).toBe(200);
+    expect(
+      (
+        await app.request("http://playhost.local/favicon.ico", undefined, {
+          remoteAddress: "192.168.1.40",
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await app.request(
+          "http://playhost.local/assets/apple-touch-icon.png",
+          undefined,
+          { remoteAddress: "192.168.1.40" },
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await app.request("http://playhost.local/api/library", undefined, {
+          remoteAddress: "192.168.1.40",
+        })
+      ).status,
+    ).toBe(401);
 
     // Thumbnail requires PIN on LAN.
     expect(
@@ -835,8 +860,26 @@ describe("host HTTP access control", () => {
     expect(thumbRes.headers.get("content-type")).toBe("image/png");
     expect(new Uint8Array(await thumbRes.arrayBuffer())).toEqual(pngBytes);
 
-    // Launching /games/:gameId/ records lastPlayedAt.
+    // HEAD probe and 404 do NOT update lastPlayedAt.
     expect(libraryService.getGame(game.id)?.lastPlayedAt).toBeNull();
+    const headRes = await app.request(
+      `http://localhost/games/${game.id}/`,
+      { method: "HEAD" },
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(headRes.status).toBe(200);
+    expect(libraryService.getGame(game.id)?.lastPlayedAt).toBeNull();
+    expect(
+      (
+        await app.request(
+          "http://localhost/games/missing_game_01/",
+          undefined,
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(404);
+
+    // Launching /games/:gameId/ via GET records lastPlayedAt.
     const launchRes = await app.request(
       `http://localhost/games/${game.id}/`,
       undefined,
