@@ -23,7 +23,7 @@ macOS のホスト上にある RPGツクールMV/MZ のゲームを登録し、�
 | Web UI | React + Tailwind + shadcn/ui の SPA、Feature-Sliced Design | [0013](adr/0013-web-ui-react-shadcn-fsd.md) |
 | モノレポとホストの構成 | Bun ワークスペースで host / web / compat / contract。ホストはドメインごとのモジュール | [0014](adr/0014-monorepo-and-host-modules.md) |
 | 共通パッチの構成 | 関心ごと（storage / nwjs / overlay）に分け、MV/MZ の差分は中で吸収 | [0015](adr/0015-compat-patch-structure.md) |
-| 設計の強制 | AEL.sh による検査を CI で必ず通す | [0009](adr/0009-ael-architecture-enforcement.md) |
+| 設計の強制 | AEL（`https://ael.sh/`、`.ael/` + `ael check --strict`）と補完チェックを CI で必ず通す | [0009](adr/0009-ael-architecture-enforcement.md) |
 
 ## スコープ外
 
@@ -58,5 +58,5 @@ macOS のホスト上にある RPGツクールMV/MZ のゲームを登録し、�
 
 ## 検証
 
-- CI：AEL.sh、ユニットテスト、MV のテスト用ゲームを使った E2E。
+- CI：AEL（`ael check --strict` / `ael diff --fail-on-breaking`）、補完チェック（`scripts/checks/`）、ユニットテスト、MV のテスト用ゲームを使った E2E。
 - 手動：アプリがおおむね完成した段階で、利用者が持っている実際の MV/MZ のゲームで確認する。MZ 固有の挙動もここで確認する。
