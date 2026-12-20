@@ -56,7 +56,7 @@ export function HostDiscoveryCard({ discovery }: HostDiscoveryCardProps) {
           プレイ端末からの接続
         </CardTitle>
         <CardDescription>
-          iPad やスマホで QR
+          Mac や iPad、スマホなどのプレイ端末で QR
           コードを読み取ると、このホストのライブラリを開けます。
         </CardDescription>
       </CardHeader>
