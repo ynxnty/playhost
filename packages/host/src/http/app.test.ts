@@ -704,10 +704,10 @@ describe("host HTTP access control", () => {
     const dataDir = resolveDataDir({ overrideDir: join(root, "data") });
     const webDistDir = join(root, "web-dist");
     mkdirSync(join(webDistDir, "assets"), { recursive: true });
-    writeFileSync(join(webDistDir, "index.html"), "<html>PlayHost SPA</html>");
+    writeFileSync(join(webDistDir, "index.html"), "<html>Web SPA</html>");
     writeFileSync(
       join(webDistDir, "manifest.webmanifest"),
-      JSON.stringify({ name: "PlayHost", display: "standalone" }),
+      JSON.stringify({ name: "App", display: "standalone" }),
     );
     writeFileSync(join(webDistDir, "assets", "app.js"), "/* bundle */");
 

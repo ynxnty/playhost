@@ -135,7 +135,7 @@ describe("createDeliveryService (R0001-3, R0006-3, R0012-3)", () => {
     writeFileSync(join(webDistDir, "index.html"), "<html>SPA</html>", "utf8");
     writeFileSync(
       join(webDistDir, "manifest.webmanifest"),
-      JSON.stringify({ name: "PlayHost" }),
+      JSON.stringify({ name: "App" }),
       "utf8",
     );
     writeFileSync(
