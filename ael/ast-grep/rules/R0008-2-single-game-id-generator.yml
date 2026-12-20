@@ -13,6 +13,14 @@ rule:
       has:
         field: name
         regex: "^generateGameId$"
+    - kind: variable_declarator
+      has:
+        field: name
+        regex: "^generateGameId$"
+    - kind: method_definition
+      has:
+        field: name
+        regex: "^generateGameId$"
     - kind: identifier
       regex: "^randomUUID$"
     - kind: property_identifier

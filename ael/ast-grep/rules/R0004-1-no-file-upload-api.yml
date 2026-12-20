@@ -1,7 +1,7 @@
 id: R0004-1-no-file-upload-api
 language: TypeScript
 severity: error
-message: "R0004-1: HTTP API must not accept file uploads (parseBody, formData, multipart/form-data)"
+message: "R0004-1: HTTP API must not accept file uploads (parseBody, formData, arrayBuffer, blob, multipart/form-data)"
 files:
   - "packages/host/src/http/**/*.ts"
 ignores:
@@ -9,7 +9,7 @@ ignores:
 rule:
   any:
     - kind: property_identifier
-      regex: "^(parseBody|formData)$"
+      regex: "^(parseBody|formData|arrayBuffer|blob)$"
     - kind: string
       regex: "(?i)multipart/form-data"
     - kind: template_string
