@@ -128,6 +128,76 @@ module.exports = {
         path: "^(?:node:)?fs(?:/promises)?$|^bun:",
       },
     },
+    {
+      name: "R0012-2-compat-no-node-core",
+      severity: "error",
+      comment: "R0012-2: compat must not import Node core modules",
+      from: {
+        path: "^packages/compat/src/",
+        pathNot: "\\.test\\.ts$",
+      },
+      to: {
+        dependencyTypes: ["core"],
+      },
+    },
+    {
+      name: "R0012-2-compat-no-node-or-bun-protocol",
+      severity: "error",
+      comment: "R0012-2: compat must not import node:* or bun:* modules",
+      from: {
+        path: "^packages/compat/src/",
+        pathNot: "\\.test\\.ts$",
+      },
+      to: {
+        path: "^(?:node:|bun:)",
+      },
+    },
+    {
+      name: "R0012-3-host-no-compat-runtime-import",
+      severity: "error",
+      comment: "R0012-3: host must not import compat as code",
+      from: {
+        path: "^packages/host/src/",
+      },
+      to: {
+        path: "^packages/compat/",
+      },
+    },
+    {
+      name: "R0015-1-compat-concerns-isolated",
+      severity: "error",
+      comment:
+        "R0015-1: compat concern modules must not import each other; only bootstrap/ coordinates them",
+      from: {
+        path: "^packages/compat/src/(storage|nwjs|overlay)/",
+      },
+      to: {
+        path: "^packages/compat/src/(storage|nwjs|overlay|bootstrap)/",
+        pathNot: "^packages/compat/src/$1/",
+      },
+    },
+    {
+      name: "R0015-3-compat-no-mv-to-mz",
+      severity: "error",
+      comment: "R0015-3: mv.ts must not import mz.ts",
+      from: {
+        path: "^packages/compat/src/.*/mv\\.ts$",
+      },
+      to: {
+        path: "^packages/compat/src/.*/mz\\.ts$",
+      },
+    },
+    {
+      name: "R0015-3-compat-no-mz-to-mv",
+      severity: "error",
+      comment: "R0015-3: mz.ts must not import mv.ts",
+      from: {
+        path: "^packages/compat/src/.*/mz\\.ts$",
+      },
+      to: {
+        path: "^packages/compat/src/.*/mv\\.ts$",
+      },
+    },
   ],
   options: {
     doNotFollow: {

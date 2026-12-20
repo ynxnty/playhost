@@ -10,8 +10,8 @@
     "description": "ホストが生成するデータの保存先は専用データディレクトリに限る"
   },
   "R0001-3": {
-    "status": "planned",
-    "issue": 4,
+    "status": "enforced",
+    "check": "ast-grep+unit:R0001-3",
     "description": "互換パッチの適用は配信層でのみ行う"
   },
   "R0002-1": {
@@ -85,8 +85,8 @@
     "description": "PIN 照合の連続失敗ロックは照合経路の手前で必ず評価する"
   },
   "R0006-1": {
-    "status": "planned",
-    "issue": 4,
+    "status": "enforced",
+    "check": "ast-grep:R0006-1",
     "description": "共通パッチのソースコードに特定ゲームの識別リテラルを含めない"
   },
   "R0006-2": {
@@ -95,8 +95,8 @@
     "description": "個別パッチはデータディレクトリ配下にのみ置く"
   },
   "R0006-3": {
-    "status": "planned",
-    "issue": 4,
+    "status": "enforced",
+    "check": "unit:compat-patch-order",
     "description": "互換パッチは常に 共通パッチ → 個別パッチ の順で適用する"
   },
   "R0006-4": {
@@ -170,13 +170,13 @@
     "description": "Bun.* と bun:* の参照は runtime モジュールとテストのみ"
   },
   "R0012-2": {
-    "status": "planned",
-    "issue": 4,
+    "status": "enforced",
+    "check": "depcruise+ast-grep:R0012-2",
     "description": "互換パッチは Node 組み込み / bun:* / Bun.* を参照しない"
   },
   "R0012-3": {
-    "status": "planned",
-    "issue": 4,
+    "status": "enforced",
+    "check": "depcruise:R0012-3",
     "description": "ホストは互換パッチのコードを実行時に import しない"
   },
   "R0012-4": {
@@ -255,18 +255,18 @@
     "description": "ファイルシステムと Bun 固有 API を呼んでよいのは runtime/ のみ"
   },
   "R0015-1": {
-    "status": "planned",
-    "issue": 4,
+    "status": "enforced",
+    "check": "depcruise:R0015-1",
     "description": "compat/src の関心ごとモジュールは互いに import しない"
   },
   "R0015-2": {
-    "status": "planned",
-    "issue": 4,
+    "status": "enforced",
+    "check": "ast-grep+unit:R0015-2",
     "description": "compat/src にエンジン判定処理を持たない"
   },
   "R0015-3": {
-    "status": "planned",
-    "issue": 4,
+    "status": "enforced",
+    "check": "depcruise:R0015-3",
     "description": "mv.ts と mz.ts の相互 import を禁止"
   },
   "R0016-1": {

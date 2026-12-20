@@ -23,12 +23,15 @@ export interface CheckResult {
 export const REGISTERED_CHECKS = new Set<string>([
   "unit:readonly-game-folder",
   "unit:data-dir-only-storage",
+  "ast-grep+unit:R0001-3",
   "unit:engine-enum-mv-mz",
   "ast-grep:R0002-2",
   "ast-grep:R0004-1",
   "unit:register-loopback-only",
   "ast-grep+pkg:R0004-3",
   "unit:missing-preserves-data",
+  "ast-grep:R0006-1",
+  "unit:compat-patch-order",
   "unit:game-id-storage-path",
   "ast-grep:R0008-2",
   "unit:fingerprint-relink-single-missing",
@@ -45,9 +48,14 @@ export const REGISTERED_CHECKS = new Set<string>([
   "ast-grep:R0010-2",
   "unit:settings-overlap",
   "ast-grep:R0012-1",
+  "depcruise+ast-grep:R0012-2",
+  "depcruise:R0012-3",
   "depcruise:R0014-4",
   "depcruise:R0014-5",
   "depcruise+ast-grep:R0014-6",
+  "depcruise:R0015-1",
+  "ast-grep+unit:R0015-2",
+  "depcruise:R0015-3",
 ]);
 
 function parseFrontmatterStatus(content: string): string {
