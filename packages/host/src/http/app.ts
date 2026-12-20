@@ -59,6 +59,47 @@ export function createHostApp(options: {
   } = options;
   const app = new Hono<HostEnv>()
     .use("*", createAccessMiddleware(accessService))
+    .get("/", async (c) => {
+      const asset = await deliveryService?.serveWebIndex();
+      if (!asset) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      return toAssetResponse(asset);
+    })
+    .get("/pin", async (c) => {
+      const asset = await deliveryService?.serveWebIndex();
+      if (!asset) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      return toAssetResponse(asset);
+    })
+    .get("/manifest.webmanifest", async (c) => {
+      const asset = await deliveryService?.serveWebAsset(
+        "manifest.webmanifest",
+      );
+      if (!asset) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      return toAssetResponse(asset);
+    })
+    .get("/favicon.ico", async (c) => {
+      const asset = await deliveryService?.serveWebAsset("favicon.ico");
+      if (!asset) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      return toAssetResponse(asset);
+    })
+    .get("/assets/*", async (c) => {
+      const rawUrlPath = new URL(c.req.url).pathname;
+      const subpath = rawUrlPath.startsWith("/")
+        ? rawUrlPath.slice(1)
+        : rawUrlPath;
+      const asset = await deliveryService?.serveWebAsset(subpath);
+      if (!asset) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      return toAssetResponse(asset);
+    })
     .get("/api/access/status", (c) => {
       return c.json({
         authenticated: c.get("authenticated"),
@@ -218,17 +259,28 @@ export function createHostApp(options: {
       }
       return c.redirect(`/games/${encodeURIComponent(gameId)}/`, 302);
     })
-    .get("/games/:gameId/", async (c) => {
+    .get("/api/games/:gameId/thumbnail", async (c) => {
       if (!deliveryService) {
         return c.json({ error: "not_found" as const }, 404);
       }
-      const asset = await deliveryService.serveGameAsset(
+      const asset = await deliveryService.serveGameThumbnail(
         c.req.param("gameId"),
-        "index.html",
       );
       if (!asset) {
         return c.json({ error: "not_found" as const }, 404);
       }
+      return toAssetResponse(asset);
+    })
+    .get("/games/:gameId/", async (c) => {
+      if (!deliveryService) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      const gameId = c.req.param("gameId");
+      const asset = await deliveryService.serveGameAsset(gameId, "index.html");
+      if (!asset) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      await libraryService?.markGamePlayed(gameId);
       return toAssetResponse(asset);
     })
     .get("/games/:gameId/*", async (c) => {

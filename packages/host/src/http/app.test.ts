@@ -697,4 +697,154 @@ describe("host HTTP access control", () => {
       ).status,
     ).toBe(503);
   });
+
+  test("serves web UI routes, redirects unauthenticated LAN HTML / to /pin, decrypts thumbnails, and updates lastPlayedAt", async () => {
+    const root = mkdtempSync(join(tmpdir(), "playhost-web-http-"));
+    tempDirs.push(root);
+    const dataDir = resolveDataDir({ overrideDir: join(root, "data") });
+    const webDistDir = join(root, "web-dist");
+    mkdirSync(join(webDistDir, "assets"), { recursive: true });
+    writeFileSync(join(webDistDir, "index.html"), "<html>PlayHost SPA</html>");
+    writeFileSync(
+      join(webDistDir, "manifest.webmanifest"),
+      JSON.stringify({ name: "PlayHost", display: "standalone" }),
+    );
+    writeFileSync(join(webDistDir, "assets", "app.js"), "/* bundle */");
+
+    const gameDir = join(root, "mv-game");
+    mkdirSync(join(gameDir, "js"), { recursive: true });
+    mkdirSync(join(gameDir, "data"), { recursive: true });
+    mkdirSync(join(gameDir, "img", "titles1"), { recursive: true });
+    writeFileSync(
+      join(gameDir, "index.html"),
+      `<!DOCTYPE html><html><body><script src="js/main.js"></script></body></html>`,
+    );
+    writeFileSync(join(gameDir, "js", "rpg_core.js"), "// mv");
+    writeFileSync(join(gameDir, "js", "main.js"), "// main");
+    const keyHex = "00112233445566778899aabbccddeeff";
+    const pngBytes = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    ]);
+    const enc = new Uint8Array(16 + pngBytes.byteLength);
+    enc.set([
+      0x52, 0x50, 0x47, 0x4d, 0x56, 0x00, 0x00, 0x00, 0x00, 0x03, 0x01, 0x00,
+      0x00, 0x00, 0x00, 0x00,
+    ]);
+    enc.set(pngBytes, 16);
+    for (let i = 0; i < 16; i += 1) {
+      enc[16 + i] =
+        (enc[16 + i] ?? 0) ^
+        Number.parseInt(keyHex.slice(i * 2, i * 2 + 2), 16);
+    }
+    writeFileSync(join(gameDir, "img", "titles1", "Title.rpgmvp"), enc);
+    writeFileSync(
+      join(gameDir, "data", "System.json"),
+      JSON.stringify({
+        gameTitle: "Thumb MV",
+        title1Name: "Title",
+        hasEncryptedImages: true,
+        encryptionKey: keyHex,
+      }),
+    );
+
+    const accessService = await createAccessService({ dataDir });
+    const libraryService = await createLibraryService({
+      dataDir,
+      now: () => "2026-12-20T15:00:00.000Z",
+    });
+    const game = await libraryService.registerByPath(gameDir);
+    const deliveryService = createDeliveryService({
+      libraryService,
+      compatBundlePath: resolve(
+        import.meta.dir,
+        "..",
+        "..",
+        "..",
+        "compat",
+        "dist",
+        "compat.iife.js",
+      ),
+      webDistDir,
+    });
+    const app = createHostApp({
+      accessService,
+      libraryService,
+      deliveryService,
+    });
+
+    // Unauthenticated LAN HTML / redirects to /pin; non-HTML gets 401.
+    const lanHtmlRoot = await app.request(
+      "http://playhost.local/",
+      { headers: { Accept: "text/html" } },
+      { remoteAddress: "192.168.1.40" },
+    );
+    expect(lanHtmlRoot.status).toBe(302);
+    expect(lanHtmlRoot.headers.get("location")).toBe("/pin");
+
+    const lanJsonRoot = await app.request(
+      "http://playhost.local/",
+      { headers: { Accept: "application/json" } },
+      { remoteAddress: "192.168.1.40" },
+    );
+    expect(lanJsonRoot.status).toBe(401);
+
+    // Allowlisted SPA assets are served without PIN.
+    expect(
+      (
+        await app.request("http://playhost.local/pin", undefined, {
+          remoteAddress: "192.168.1.40",
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await app.request(
+          "http://playhost.local/manifest.webmanifest",
+          undefined,
+          { remoteAddress: "192.168.1.40" },
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await app.request("http://playhost.local/assets/app.js", undefined, {
+          remoteAddress: "192.168.1.40",
+        })
+      ).status,
+    ).toBe(200);
+
+    // Thumbnail requires PIN on LAN.
+    expect(
+      (
+        await app.request(
+          `http://playhost.local/api/games/${game.id}/thumbnail`,
+          undefined,
+          { remoteAddress: "192.168.1.40" },
+        )
+      ).status,
+    ).toBe(401);
+
+    // Thumbnail decrypts .rpgmvp for authenticated loopback request.
+    const thumbRes = await app.request(
+      `http://localhost/api/games/${game.id}/thumbnail`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(thumbRes.status).toBe(200);
+    expect(thumbRes.headers.get("content-type")).toBe("image/png");
+    expect(new Uint8Array(await thumbRes.arrayBuffer())).toEqual(pngBytes);
+
+    // Launching /games/:gameId/ records lastPlayedAt.
+    expect(libraryService.getGame(game.id)?.lastPlayedAt).toBeNull();
+    const launchRes = await app.request(
+      `http://localhost/games/${game.id}/`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(launchRes.status).toBe(200);
+    expect(libraryService.getGame(game.id)?.lastPlayedAt).toBe(
+      "2026-12-20T15:00:00.000Z",
+    );
+  });
 });
