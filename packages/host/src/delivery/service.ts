@@ -57,6 +57,54 @@ function extractPluginNameFromSubpath(rawSubpath: string): string | null {
   return parsed.success ? parsed.data : null;
 }
 
+export interface EmbeddedStaticAssets {
+  compatBundle: Uint8Array;
+  webAssets: ReadonlyMap<string, Uint8Array>;
+}
+
+const HASHED_VITE_ASSET_PATTERN =
+  /^assets\/[^/]+-[A-Za-z0-9_-]{8}\.(?:js|mjs|css|woff2?)$/;
+
+function normalizeEmbeddedSubpath(rawSubpath: string): string | null {
+  if (rawSubpath.includes("\0") || rawSubpath.includes("\\")) {
+    return null;
+  }
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(rawSubpath);
+  } catch {
+    return null;
+  }
+  if (
+    decoded.includes("\0") ||
+    decoded.includes("\\") ||
+    /%2e/i.test(decoded) ||
+    /%5c/i.test(decoded)
+  ) {
+    return null;
+  }
+  const segments: string[] = [];
+  for (const part of decoded.split("/")) {
+    if (part === "" || part === ".") {
+      continue;
+    }
+    if (part === "..") {
+      return null;
+    }
+    segments.push(part);
+  }
+  if (segments.length === 0) {
+    return null;
+  }
+  return segments.join("/");
+}
+
+function webAssetCacheControl(normalizedPath: string): string {
+  return HASHED_VITE_ASSET_PATTERN.test(normalizedPath)
+    ? "public, max-age=31536000, immutable"
+    : "no-cache";
+}
+
 export interface DeliveredAsset {
   body: Uint8Array;
   contentType: string;
@@ -77,8 +125,9 @@ export interface DeliveryService {
 
 export function createDeliveryService(options: {
   libraryService: LibraryService;
-  compatBundlePath: string;
+  compatBundlePath?: string;
   webDistDir?: string;
+  embeddedAssets?: EmbeddedStaticAssets;
   gamePatchStore?: GamePatchStore;
   resolveGamePatchScripts?: (
     gameId: string,
@@ -88,6 +137,7 @@ export function createDeliveryService(options: {
     libraryService,
     compatBundlePath,
     webDistDir,
+    embeddedAssets,
     gamePatchStore,
     resolveGamePatchScripts,
   } = options;
@@ -98,7 +148,9 @@ export function createDeliveryService(options: {
       libraryService.getGame(gameId)?.status === "available",
     serveCompatBundle: async () => {
       // R0012-3: Load built compat artifact as static bytes; never import as code.
-      const bytes = await readBinaryFile(compatBundlePath);
+      const bytes = compatBundlePath
+        ? await readBinaryFile(compatBundlePath)
+        : (embeddedAssets?.compatBundle ?? null);
       if (!bytes) {
         return null;
       }
@@ -116,14 +168,16 @@ export function createDeliveryService(options: {
       return resolveGameThumbnail(game.contentRootPath);
     },
     serveWebIndex: async () => {
-      if (!webDistDir) {
-        return null;
+      let bytes: Uint8Array | null = null;
+      if (webDistDir) {
+        const resolvedPath = resolveContainedFile(webDistDir, "index.html");
+        if (!resolvedPath) {
+          return null;
+        }
+        bytes = await readBinaryFile(resolvedPath);
+      } else {
+        bytes = embeddedAssets?.webAssets.get("index.html") ?? null;
       }
-      const resolvedPath = resolveContainedFile(webDistDir, "index.html");
-      if (!resolvedPath) {
-        return null;
-      }
-      const bytes = await readBinaryFile(resolvedPath);
       if (!bytes) {
         return null;
       }
@@ -134,32 +188,40 @@ export function createDeliveryService(options: {
       };
     },
     serveWebAsset: async (rawSubpath) => {
-      if (!webDistDir) {
+      if (webDistDir) {
+        const normalized = rawSubpath.replace(/^\/+/, "");
+        if (normalized.length === 0) {
+          return null;
+        }
+        const resolvedPath = resolveContainedFile(webDistDir, normalized);
+        if (!resolvedPath) {
+          return null;
+        }
+        const bytes = await readBinaryFile(resolvedPath);
+        if (!bytes) {
+          return null;
+        }
+        return {
+          body: bytes,
+          contentType: getContentType(resolvedPath),
+          cacheControl: webAssetCacheControl(normalized),
+        };
+      }
+      if (!embeddedAssets) {
         return null;
       }
-      const normalized = rawSubpath.replace(/^\/+/, "");
-      if (normalized.length === 0) {
+      const normalized = normalizeEmbeddedSubpath(rawSubpath);
+      if (!normalized) {
         return null;
       }
-      const resolvedPath = resolveContainedFile(webDistDir, normalized);
-      if (!resolvedPath) {
-        return null;
-      }
-      const bytes = await readBinaryFile(resolvedPath);
+      const bytes = embeddedAssets.webAssets.get(normalized);
       if (!bytes) {
         return null;
       }
-      const isHashedViteAsset =
-        /^assets\/[^/]+-[A-Za-z0-9_-]{8}\.(?:js|mjs|css|woff2?)$/.test(
-          normalized,
-        );
-      const cacheControl = isHashedViteAsset
-        ? "public, max-age=31536000, immutable"
-        : "no-cache";
       return {
         body: bytes,
-        contentType: getContentType(resolvedPath),
-        cacheControl,
+        contentType: getContentType(normalized),
+        cacheControl: webAssetCacheControl(normalized),
       };
     },
     serveGameAsset: async (gameId, rawSubpath) => {

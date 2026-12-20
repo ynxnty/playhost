@@ -184,4 +184,58 @@ describe("createDeliveryService (R0001-3, R0006-3, R0012-3)", () => {
     expect(await delivery.serveWebAsset("../secret.txt")).toBeNull();
     expect(await delivery.serveWebAsset("")).toBeNull();
   });
+
+  test("serves embedded compat and web assets safely without disk paths", async () => {
+    const outer = makeTempDir("embedded");
+    const dataDir = resolveDataDir({ overrideDir: join(outer, "data") });
+    const libraryService = await createLibraryService({ dataDir });
+    const enc = new TextEncoder();
+    const delivery = createDeliveryService({
+      libraryService,
+      embeddedAssets: {
+        compatBundle: enc.encode("/* embedded compat */"),
+        webAssets: new Map<string, Uint8Array>([
+          ["index.html", enc.encode("<html>Embedded SPA</html>")],
+          ["manifest.webmanifest", enc.encode('{"display":"standalone"}')],
+          ["assets/index-abcd1234.js", enc.encode("/* js */")],
+          ["assets/index-efgh5678.css", enc.encode("body{}")],
+          ["assets/apple-touch-icon.png", enc.encode("png")],
+        ]),
+      },
+    });
+
+    const compat = await delivery.serveCompatBundle();
+    expect(compat?.contentType).toBe("application/javascript; charset=utf-8");
+    expect(compat?.cacheControl).toBe("no-store");
+    expect(new TextDecoder().decode(compat?.body)).toBe(
+      "/* embedded compat */",
+    );
+
+    const index = await delivery.serveWebIndex();
+    expect(index?.contentType).toBe("text/html; charset=utf-8");
+    expect(index?.cacheControl).toBe("no-store");
+    expect(new TextDecoder().decode(index?.body)).toBe(
+      "<html>Embedded SPA</html>",
+    );
+
+    const manifest = await delivery.serveWebAsset("/manifest.webmanifest");
+    expect(manifest?.contentType).toBe(
+      "application/manifest+json; charset=utf-8",
+    );
+    expect(manifest?.cacheControl).toBe("no-cache");
+
+    const js = await delivery.serveWebAsset("assets/index-abcd1234.js");
+    expect(js?.cacheControl).toBe("public, max-age=31536000, immutable");
+    const css = await delivery.serveWebAsset("assets/./index-efgh5678.css");
+    expect(css?.cacheControl).toBe("public, max-age=31536000, immutable");
+    const icon = await delivery.serveWebAsset("assets/apple-touch-icon.png");
+    expect(icon?.cacheControl).toBe("no-cache");
+
+    expect(await delivery.serveWebAsset("../index.html")).toBeNull();
+    expect(await delivery.serveWebAsset("%2e%2e/index.html")).toBeNull();
+    expect(await delivery.serveWebAsset("assets\\index-abcd1234.js")).toBeNull();
+    expect(await delivery.serveWebAsset("assets/bad\0.js")).toBeNull();
+    expect(await delivery.serveWebAsset("assets/missing.js")).toBeNull();
+    expect(await delivery.serveWebAsset("")).toBeNull();
+  });
 });
