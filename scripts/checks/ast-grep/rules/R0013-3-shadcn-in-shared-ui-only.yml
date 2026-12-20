@@ -1,0 +1,71 @@
+id: R0013-3-shadcn-in-shared-ui-only-ts
+language: TypeScript
+severity: error
+message: "R0013-3: shadcn/ui primitives (@radix-ui/*, class-variance-authority) belong only in shared/ui"
+files:
+  - "packages/web/src/**/*.ts"
+ignores:
+  - "packages/web/src/shared/ui/**"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        kind: string
+        regex: '^[''"](@radix-ui/|class-variance-authority([''"]|$))'
+    - kind: export_statement
+      has:
+        field: source
+        kind: string
+        regex: '^[''"](@radix-ui/|class-variance-authority([''"]|$))'
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: '^[''"](@radix-ui/|class-variance-authority([''"]|$))'
+---
+id: R0013-3-shadcn-in-shared-ui-only-tsx
+language: Tsx
+severity: error
+message: "R0013-3: shadcn/ui primitives (@radix-ui/*, class-variance-authority) belong only in shared/ui"
+files:
+  - "packages/web/src/**/*.tsx"
+ignores:
+  - "packages/web/src/shared/ui/**"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        kind: string
+        regex: '^[''"](@radix-ui/|class-variance-authority([''"]|$))'
+    - kind: export_statement
+      has:
+        field: source
+        kind: string
+        regex: '^[''"](@radix-ui/|class-variance-authority([''"]|$))'
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: '^[''"](@radix-ui/|class-variance-authority([''"]|$))'

@@ -147,3 +147,26 @@ ael.Decision("compat_concern_isolation") {
         engine_first_folders = "Duplicates concern logic across MV and MZ directories.",
     }
 }
+
+ael.Decision("web_fsd_architecture") {
+    title = "Web UI FSD architecture"
+    statement = "The web package uses React, Tailwind CSS, shadcn/ui under shared/ui, code-based TanStack Router in app, and strict FSD layers without Service Workers or iframes."
+    rationale = "Enforced FSD layers and public APIs prevent dependency drift while keeping compat free of UI framework dependencies and games at top-level URLs."
+    governs = [
+        ref.component("web"),
+        ref.component("compat"),
+        ref.component("web_app"),
+        ref.component("web_pages"),
+        ref.component("web_widgets"),
+        ref.component("web_features"),
+        ref.component("web_entities"),
+        ref.component("web_shared"),
+        ref.component("web_shared_ui"),
+        ref.component("web_tooling"),
+    ]
+    rejected_alternatives = {
+        type_based_folders = "Allows uncontrolled cross-imports that cannot be verified cleanly.",
+        file_based_routing = "Collides with the FSD pages layer and forces Steiger exceptions.",
+        iframe_game_embed = "Causes iOS Safari audio, fullscreen, and keyboard focus issues.",
+    }
+}

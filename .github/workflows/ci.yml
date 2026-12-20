@@ -37,6 +37,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: node ./node_modules/@playwright/test/cli.js install --with-deps chromium
       - run: bun run build:compat
+      - run: bun run build:web
       - name: Run AEL architecture check
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -63,4 +64,5 @@ jobs:
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run build:compat
+      - run: bun run build:web
       - run: bun run test

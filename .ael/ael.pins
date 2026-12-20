@@ -164,6 +164,22 @@
         }
       }
     },
+    "invariant.thumbnail_readonly_decrypt": {
+      "verifier_symbols": {
+        "packages::host::src::delivery::thumbnail.test::decryptrpgmakerimage::decrypts_valid_mv_mz_encrypted_png_bytes_in_memory": {
+          "file": "packages/host/src/delivery/thumbnail.test.ts",
+          "body_hash": "614b7e8920a91cb7ed0ed72df0e42dad23e8231cf1aa7a393c64d0fce380a0ce"
+        },
+        "packages::host::src::delivery::thumbnail.test::resolvegamethumbnail::decrypts_encrypted_mv_rpgmvp_and_mz_png_title_images_without_mutating_disk": {
+          "file": "packages/host/src/delivery/thumbnail.test.ts",
+          "body_hash": "726c081a5c110eb24a6111f8de38bd74f012d0eb8699b3dfcd408d581e8d65b2"
+        },
+        "packages::host::src::delivery::thumbnail.test::resolvegamethumbnail::rejects_traversal_title1name_and_falls_back_to_icon_icon_png": {
+          "file": "packages/host/src/delivery/thumbnail.test.ts",
+          "body_hash": "eea3999ee13f5f0fb7059c9ea2630176bc51ade14380761ef2377f389735108c"
+        }
+      }
+    },
     "operation.host_delivery::inject_compat_scripts": {
       "signatures": {
         "packages::host::src::delivery::inject::injectCompatScripts": {

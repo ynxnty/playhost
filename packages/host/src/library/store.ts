@@ -67,6 +67,7 @@ export interface LibraryService {
   listGames: () => RegisteredGame[];
   getGame: (gameId: string) => RegisteredGame | undefined;
   registerByPath: (folderPath: string) => Promise<RegisteredGame>;
+  markGamePlayed: (gameId: string) => Promise<RegisteredGame | undefined>;
   reconcileMissingGames: () => Promise<{
     markedMissingIds: string[];
     restoredIds: string[];
@@ -218,6 +219,27 @@ export async function createLibraryService(options?: {
         replaceGames(nextGames);
         pendingCandidates.delete(detected.folderPath);
         return { ...registered };
+      }),
+    markGamePlayed: (gameId) =>
+      enqueueWrite(async () => {
+        const targetIndex = games.findIndex((game) => game.id === gameId);
+        if (targetIndex === -1) {
+          return undefined;
+        }
+        const existingGame = games[targetIndex];
+        if (!existingGame) {
+          return undefined;
+        }
+        const updated: RegisteredGame = {
+          ...existingGame,
+          lastPlayedAt: now(),
+        };
+        const nextGames = games.map((game, idx) =>
+          idx === targetIndex ? updated : game,
+        );
+        await writeJsonFile(libraryPath, { games: nextGames });
+        replaceGames(nextGames);
+        return { ...updated };
       }),
     reconcileMissingGames: () =>
       enqueueWrite(async () => {

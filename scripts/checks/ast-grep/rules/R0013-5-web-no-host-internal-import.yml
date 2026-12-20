@@ -1,0 +1,103 @@
+id: R0013-5-web-no-host-internal-import-ts
+language: TypeScript
+severity: error
+message: "R0013-5: web must not import host internals or runtime values; use only `import type` from @playhost/host barrel and @playhost/contract"
+files:
+  - "packages/web/**/*.ts"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@playhost/host/.+|(\\.\\./)+host/src/.+)"
+    - kind: export_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@playhost/host/.+|(\\.\\./)+host/src/.+)"
+    - all:
+        - kind: import_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"]@playhost/host[''"]$'
+        - not:
+            regex: "^import\\s+type\\b"
+    - all:
+        - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"]@playhost/host[''"]$'
+        - not:
+            regex: "^export\\s+type\\b"
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                - kind: template_string
+              regex: "^['\"`](@playhost/host([/'\"`]|$)|(\\.\\./)+host([/'\"`]|$))"
+---
+id: R0013-5-web-no-host-internal-import-tsx
+language: Tsx
+severity: error
+message: "R0013-5: web must not import host internals or runtime values; use only `import type` from @playhost/host barrel and @playhost/contract"
+files:
+  - "packages/web/**/*.tsx"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@playhost/host/.+|(\\.\\./)+host/src/.+)"
+    - kind: export_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@playhost/host/.+|(\\.\\./)+host/src/.+)"
+    - all:
+        - kind: import_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"]@playhost/host[''"]$'
+        - not:
+            regex: "^import\\s+type\\b"
+    - all:
+        - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"]@playhost/host[''"]$'
+        - not:
+            regex: "^export\\s+type\\b"
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                - kind: template_string
+              regex: "^['\"`](@playhost/host([/'\"`]|$)|(\\.\\./)+host([/'\"`]|$))"

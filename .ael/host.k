@@ -88,7 +88,7 @@ ael.Component("host_delivery") {
         ael.Forbid(ref.component("ext_node_fs")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("ext_bun_runtime")) {per = [ref.decision("bun_hono_runtime")]},
     ]
-    preserves = [ref.invariant("patch_injection_order")]
+    preserves = [ref.invariant("patch_injection_order"), ref.invariant("thumbnail_readonly_decrypt")]
 }
 
 ael.Component("host_http") {
@@ -173,6 +173,13 @@ ael.Invariant("patch_injection_order") {
     scope = [ref.component("host_delivery")]
 }
 
+ael.Invariant("thumbnail_readonly_decrypt") {
+    title = "Read-only in-memory thumbnail decryption"
+    statement = "Encrypted MV and MZ title images are decrypted strictly in memory without mutating game folders or allowing traversal."
+    category = "safety"
+    scope = [ref.component("host_delivery")]
+}
+
 # Bound invariants and code anchors.
 impl.Bind(ref.invariant("data_dir_no_overlap")) {
     verified_by = [
@@ -228,6 +235,14 @@ impl.Bind(ref.invariant("patch_injection_order")) {
     verified_by = [
         impl.symbol("injectcompatscripts_r0006_3::injects_config_then_common_patch_then_game_patch_strictly_before_first_game_script_mv", file="packages/host/src/delivery/inject.test.ts"),
         impl.symbol("createdeliveryservice_r0001_3_r0006_3_r0012_3::serves_mv_index_html_with_common_game_patch_order_and_exact_encrypted_asset_bytes", file="packages/host/src/delivery/delivery.test.ts"),
+    ]
+}
+
+impl.Bind(ref.invariant("thumbnail_readonly_decrypt")) {
+    verified_by = [
+        impl.symbol("decryptrpgmakerimage::decrypts_valid_mv_mz_encrypted_png_bytes_in_memory", file="packages/host/src/delivery/thumbnail.test.ts"),
+        impl.symbol("resolvegamethumbnail::decrypts_encrypted_mv_rpgmvp_and_mz_png_title_images_without_mutating_disk", file="packages/host/src/delivery/thumbnail.test.ts"),
+        impl.symbol("resolvegamethumbnail::rejects_traversal_title1name_and_falls_back_to_icon_icon_png", file="packages/host/src/delivery/thumbnail.test.ts"),
     ]
 }
 

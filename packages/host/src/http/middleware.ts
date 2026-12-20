@@ -36,6 +36,14 @@ export function createAccessMiddleware(
       return;
     }
 
+    if (
+      c.req.method === "GET" &&
+      c.req.path === "/" &&
+      (c.req.header("accept") ?? "").includes("text/html")
+    ) {
+      return c.redirect("/pin", 302);
+    }
+
     return c.json({ error: "pin_required" as const }, 401);
   };
 }

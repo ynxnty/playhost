@@ -19,11 +19,17 @@ const compatBundlePath = join(
   "dist",
   "compat.iife.js",
 );
+const webDistDir = join(repoRoot, "packages", "web", "dist");
 
 const dataDir = runtime.resolveDataDir();
 const accessService = await access.createAccessService({ dataDir });
 const libraryService = await library.createLibraryService({ dataDir });
-const registered = await libraryService.registerByPath(testGamePath);
+const registered =
+  process.env.PLAYHOST_SKIP_INITIAL_REGISTER === "1"
+    ? undefined
+    : await libraryService.registerByPath(testGamePath);
+await libraryService.reconcileMissingGames();
+
 const savesService = saves.createSavesService({
   dataDir,
   isKnownGame: (id) => libraryService.getGame(id) !== undefined,
@@ -31,19 +37,13 @@ const savesService = saves.createSavesService({
 const deliveryService = delivery.createDeliveryService({
   libraryService,
   compatBundlePath,
+  webDistDir,
 });
 const app = http.createHostApp({
   accessService,
   libraryService,
   deliveryService,
   savesService,
-  registerRoutes: (hostApp) => {
-    hostApp.get("/", (c) =>
-      c.html(
-        "<!doctype html><html lang='ja'><head><meta charset='utf-8'><title>PlayHost Library</title></head><body><main id='playhost-library-placeholder'>Library</main></body></html>",
-      ),
-    );
-  },
 });
 
 const server = runtime.startHostServer({
@@ -56,7 +56,7 @@ const pin = await accessService.getPin();
 process.stdout.write(
   `${JSON.stringify({
     url: `http://127.0.0.1:${server.port}`,
-    gameId: registered.id,
+    gameId: registered?.id ?? "",
     pin,
     dataDir,
   })}\n`,

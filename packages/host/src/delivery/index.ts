@@ -6,3 +6,4 @@ export {
   type DeliveredAsset,
   type DeliveryService,
 } from "./service";
+export { decryptRpgMakerImage, resolveGameThumbnail } from "./thumbnail";

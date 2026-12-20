@@ -292,7 +292,7 @@ test.describe("compat/overlay return-to-library E2E (Issue #12)", () => {
     await expect(panel).toBeVisible();
     await returnBtn.click();
     await page.waitForURL(`${host.info.url}/`);
-    await expect(page.locator("#playhost-library-placeholder")).toBeVisible();
+    await expect(page.locator('[data-testid="library-page"]')).toBeVisible();
     expect(errors).toEqual([]);
 
     await ctx.close();
@@ -399,7 +399,7 @@ test.describe("compat/overlay return-to-library E2E (Issue #12)", () => {
 
     await returnBtn.tap();
     await page.waitForURL(`${host.info.url}/`);
-    await expect(page.locator("#playhost-library-placeholder")).toBeVisible();
+    await expect(page.locator('[data-testid="library-page"]')).toBeVisible();
     expect(errors).toEqual([]);
 
     await ctx.close();

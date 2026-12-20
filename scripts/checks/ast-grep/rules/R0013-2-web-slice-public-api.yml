@@ -1,0 +1,67 @@
+id: R0013-2-web-slice-public-api-ts
+language: TypeScript
+severity: error
+message: "R0013-2: import FSD slices only through their public API index.ts"
+files:
+  - "packages/web/src/**/*.ts"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@/|(\\.\\./)+)(pages|widgets|features|entities)/[^/'\"]+/.+"
+    - kind: export_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@/|(\\.\\./)+)(pages|widgets|features|entities)/[^/'\"]+/.+"
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: "^['\"](@/|(\\.\\./)+)(pages|widgets|features|entities)/[^/'\"]+/.+"
+---
+id: R0013-2-web-slice-public-api-tsx
+language: Tsx
+severity: error
+message: "R0013-2: import FSD slices only through their public API index.ts"
+files:
+  - "packages/web/src/**/*.tsx"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@/|(\\.\\./)+)(pages|widgets|features|entities)/[^/'\"]+/.+"
+    - kind: export_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@/|(\\.\\./)+)(pages|widgets|features|entities)/[^/'\"]+/.+"
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: "^['\"](@/|(\\.\\./)+)(pages|widgets|features|entities)/[^/'\"]+/.+"
