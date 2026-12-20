@@ -1,0 +1,20 @@
+id: R0006-2-patches-dir-only-in-delivery
+language: TypeScript
+severity: error
+message: "R0006-2: resolveGamePatchDir and game patch storage may only be used in packages/host/src/delivery/ (defined in runtime/)"
+files:
+  - "packages/host/src/**/*.ts"
+ignores:
+  - "packages/host/src/delivery/**"
+  - "packages/host/src/runtime/**"
+  - "packages/host/src/**/*.test.ts"
+rule:
+  any:
+    - kind: call_expression
+      has:
+        field: function
+        regex: "(^|\\.)resolveGamePatchDir$"
+    - kind: import_specifier
+      has:
+        field: name
+        regex: "^resolveGamePatchDir$"

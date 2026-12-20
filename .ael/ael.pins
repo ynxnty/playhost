@@ -36,6 +36,22 @@
         }
       }
     },
+    "invariant.game_patch_schema_validated": {
+      "verifier_symbols": {
+        "packages::host::src::delivery::patches.test::gamepatchstore_and_application_r0006_2_r0006_3_r0006_4::applies_all_4_operations_at_delivery_time_strictly_after_common_patch_without_touching_the_game_folder": {
+          "file": "packages/host/src/delivery/patches.test.ts",
+          "body_hash": "54d8d7e270bbfd791edcd6b21cc67ea24d903e1589436f1332dd2b5f149d8dd4"
+        },
+        "packages::host::src::delivery::patches.test::gamepatchstore_and_application_r0006_2_r0006_3_r0006_4::stores_validated_patches_strictly_under_resolvegamepatchdir_and_rejects_unknown_ops_on_write_and_load": {
+          "file": "packages/host/src/delivery/patches.test.ts",
+          "body_hash": "6afb6e017b2bfea8315c48b42afe8d31e82a93fff038912a7616a5683ed50b0f"
+        },
+        "packages::host::src::http::app.test::host_http_access_control::exposes_loopback_only_game_patch_api_and_rejects_invalid_schema_r0006_2_r0006_4": {
+          "file": "packages/host/src/http/app.test.ts",
+          "body_hash": "62c8cbd3f4635da831e37c2b99187afcca5c22514978cfd82335b007fae00867"
+        }
+      }
+    },
     "invariant.loopback_ip_only": {
       "verifier_symbols": {
         "packages::host::src::access::loopback.test::isloopbackaddress_r0005_3::accepts_valid_ipv4_ipv6_and_ipv4_mapped_loopback_addresses": {
