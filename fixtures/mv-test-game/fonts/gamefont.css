@@ -1,0 +1,4 @@
+/* Minimal gamefont.css using system fallback so headless CI needs no external font binary. */
+body {
+  font-family: sans-serif;
+}

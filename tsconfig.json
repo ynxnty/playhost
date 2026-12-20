@@ -3,5 +3,9 @@
   "compilerOptions": {
     "types": ["bun"]
   },
-  "include": ["ael/**/*.ts", "packages/compat/src/**/*.test.ts"]
+  "include": [
+    "ael/**/*.ts",
+    "scripts/**/*.ts",
+    "packages/compat/src/**/*.test.ts"
+  ]
 }
