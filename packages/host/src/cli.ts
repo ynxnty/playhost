@@ -809,7 +809,9 @@ export async function runCli(
         stdout(`XML: ${result.xmlPath}`);
         stdout(`実行ファイル: ${result.binaryPath}`);
         stdout(`ログファイル: ${result.logFilePath}`);
-        stdout(`登録状態: ${result.registered ? "registered" : "not registered"}`);
+        stdout(
+          `登録状態: ${result.registered ? "registered" : "not registered"}`,
+        );
         return 0;
       }
       if (platform === "darwin") {
@@ -879,8 +881,12 @@ export async function runCli(
         });
         stdout(`タスク名: ${status.taskName}`);
         stdout(`XML: ${status.xmlPath}`);
-        stdout(`設定ファイル: ${status.installed ? "installed" : "not installed"}`);
-        stdout(`登録状態: ${status.registered ? "registered" : "not registered"}`);
+        stdout(
+          `設定ファイル: ${status.installed ? "installed" : "not installed"}`,
+        );
+        stdout(
+          `登録状態: ${status.registered ? "registered" : "not registered"}`,
+        );
         return 0;
       }
       if (platform === "darwin") {
@@ -914,7 +920,9 @@ export async function runCli(
       stdout(`XML: ${result.xmlPath}`);
       stdout(`実行ファイル: ${result.binaryPath}`);
       stdout(`ログファイル: ${result.logFilePath}`);
-      stdout(`登録状態: ${result.registered ? "registered" : "not registered"}`);
+      stdout(
+        `登録状態: ${result.registered ? "registered" : "not registered"}`,
+      );
       return 0;
     }
 
@@ -942,8 +950,12 @@ export async function runCli(
       });
       stdout(`タスク名: ${status.taskName}`);
       stdout(`XML: ${status.xmlPath}`);
-      stdout(`設定ファイル: ${status.installed ? "installed" : "not installed"}`);
-      stdout(`登録状態: ${status.registered ? "registered" : "not registered"}`);
+      stdout(
+        `設定ファイル: ${status.installed ? "installed" : "not installed"}`,
+      );
+      stdout(
+        `登録状態: ${status.registered ? "registered" : "not registered"}`,
+      );
       return 0;
     }
 

@@ -4,7 +4,7 @@ import ael.ref
 
 ael.Component("host_runtime") {
     title = "Host runtime layer"
-    statement = "Encapsulates data directory resolution, atomic filesystem helpers, host settings, network discovery, launchd LaunchAgent helpers, and Bun HTTP serving."
+    statement = "Encapsulates data directory resolution, atomic filesystem helpers, host settings, network discovery, Windows Task Scheduler and macOS launchd helpers, and Bun HTTP serving."
     parent = ref.component("host")
     uses = [
         ael.Use(ref.component("contract")) {purpose = "Validates host settings schema"},
@@ -20,7 +20,7 @@ ael.Component("host_runtime") {
         ael.Forbid(ref.component("host_delivery")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("host_discovery")) {per = [ref.decision("host_layering")]},
     ]
-    preserves = [ref.invariant("data_dir_no_overlap"), ref.invariant("game_id_storage_paths"), ref.invariant("launchd_agent_plist_safe")]
+    preserves = [ref.invariant("data_dir_no_overlap"), ref.invariant("game_id_storage_paths"), ref.invariant("launchd_agent_plist_safe"), ref.invariant("windows_task_xml_safe")]
 }
 
 ael.Component("host_access") {
@@ -258,6 +258,13 @@ ael.Invariant("launchd_agent_plist_safe") {
     scope = [ref.component("host_runtime")]
 }
 
+ael.Invariant("windows_task_xml_safe") {
+    title = "Windows Task Scheduler XML is escaped and validated"
+    statement = "Windows task XML generation validates task name, absolute binary path, host, and port, escapes XML and CLI arguments, and isolates schtasks behind runtime."
+    category = "safety"
+    scope = [ref.component("host_runtime")]
+}
+
 # Bound invariants and code anchors.
 impl.Bind(ref.invariant("data_dir_no_overlap")) {
     verified_by = [
@@ -357,6 +364,14 @@ impl.Bind(ref.invariant("launchd_agent_plist_safe")) {
         impl.symbol("launchd_launchagent_runtime_helpers::installs_inspects_status_and_uninstalls_plist_with_mocked_launchctl", file="packages/host/src/runtime/launchd.test.ts"),
         impl.symbol("launchd_launchagent_runtime_helpers::supports_no_load_on_non_macos_and_rejects_loading_on_non_macos", file="packages/host/src/runtime/launchd.test.ts"),
         impl.symbol("launchd_launchagent_runtime_helpers::surfaces_launchctl_bootstrap_failures_cleanly_and_rolls_back_newly_written_plist", file="packages/host/src/runtime/launchd.test.ts"),
+    ]
+}
+
+impl.Bind(ref.invariant("windows_task_xml_safe")) {
+    verified_by = [
+        impl.symbol("windows_task_scheduler_runtime_helpers::quotes_windows_arguments_and_builds_hidden_logon_task_scheduler_xml", file="packages/host/src/runtime/windows-task.test.ts"),
+        impl.symbol("windows_task_scheduler_runtime_helpers::installs_inspects_status_and_uninstalls_task_xml_with_mocked_schtasks", file="packages/host/src/runtime/windows-task.test.ts"),
+        impl.symbol("windows_task_scheduler_runtime_helpers::supports_no_load_on_non_windows_rejects_overlapping_drop_folder_and_rolls_back_on_create_failure", file="packages/host/src/runtime/windows-task.test.ts"),
     ]
 }
 

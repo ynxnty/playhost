@@ -111,13 +111,7 @@ describe("playhost CLI", () => {
       CliUsageError,
     );
     expect(() => parseCliArgs(["launchd", "bogus"])).toThrow(CliUsageError);
-    expect(
-      parseCliArgs([
-        "serve",
-        "--log-file",
-        "/tmp/playhost.log",
-      ]),
-    ).toEqual({
+    expect(parseCliArgs(["serve", "--log-file", "/tmp/playhost.log"])).toEqual({
       command: "serve",
       host: DEFAULT_HOST,
       port: DEFAULT_PORT,
@@ -149,14 +143,20 @@ describe("playhost CLI", () => {
       hidden: true,
       load: false,
     });
+    expect(parseCliArgs(["task", "status", "--xml-dir", "/tmp/tasks"])).toEqual(
+      {
+        command: "task-status",
+        xmlDir: "/tmp/tasks",
+      },
+    );
     expect(
-      parseCliArgs(["task", "status", "--xml-dir", "/tmp/tasks"]),
-    ).toEqual({
-      command: "task-status",
-      xmlDir: "/tmp/tasks",
-    });
-    expect(
-      parseCliArgs(["task", "uninstall", "--xml-dir", "/tmp/tasks", "--no-load"]),
+      parseCliArgs([
+        "task",
+        "uninstall",
+        "--xml-dir",
+        "/tmp/tasks",
+        "--no-load",
+      ]),
     ).toEqual({
       command: "task-uninstall",
       xmlDir: "/tmp/tasks",
@@ -330,13 +330,10 @@ describe("playhost CLI", () => {
     expect(out.join("\n")).toContain("installed");
 
     expect(
-      await runCli(
-        ["task", "uninstall", "--no-load", "--xml-dir", xmlDir],
-        {
-          stdout: (l) => out.push(l),
-          stderr: (l) => err.push(l),
-        },
-      ),
+      await runCli(["task", "uninstall", "--no-load", "--xml-dir", xmlDir], {
+        stdout: (l) => out.push(l),
+        stderr: (l) => err.push(l),
+      }),
     ).toBe(0);
     expect(existsSync(xmlPath)).toBe(false);
   });

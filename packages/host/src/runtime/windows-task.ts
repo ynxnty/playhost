@@ -6,12 +6,7 @@ import {
   PLAYHOST_DATA_DIR_ENV,
   resolveDataDir,
 } from "./data-dir";
-import {
-  ensureDir,
-  pathExists,
-  readTextFile,
-  writeTextFile,
-} from "./fs";
+import { ensureDir, pathExists, readTextFile, writeTextFile } from "./fs";
 import { escapeXml, resolveCurrentBinaryPath } from "./launchd";
 import { validateDropFolder } from "./settings";
 
@@ -222,7 +217,11 @@ export function buildWindowsTaskXml(options: WindowsTaskXmlOptions): string {
       ? options.dataDir
       : resolveDataDir(
           options.dataDir !== undefined
-            ? { overrideDir: options.dataDir, platform, homeDir: options.homeDir }
+            ? {
+                overrideDir: options.dataDir,
+                platform,
+                homeDir: options.homeDir,
+              }
             : { platform, homeDir: options.homeDir },
         ),
     "dataDir",

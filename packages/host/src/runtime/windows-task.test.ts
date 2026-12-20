@@ -55,9 +55,7 @@ describe("Windows Task Scheduler runtime helpers", () => {
     });
 
     expect(xml).toContain(`<?xml version="1.0" encoding="UTF-8"?>`);
-    expect(xml).toContain(
-      `<URI>\\${WINDOWS_TASK_NAME}</URI>`,
-    );
+    expect(xml).toContain(`<URI>\\${WINDOWS_TASK_NAME}</URI>`);
     expect(xml).toContain(`<LogonTrigger>`);
     expect(xml).toContain(`<LogonType>InteractiveToken</LogonType>`);
     expect(xml).toContain(`<RunLevel>LeastPrivilege</RunLevel>`);
@@ -113,9 +111,9 @@ describe("Windows Task Scheduler runtime helpers", () => {
         port: 3456,
       }),
     ).toThrow(/control characters/);
-    expect(() =>
-      resolveWindowsTaskXmlPath({ taskName: "../evil" }),
-    ).toThrow(/Invalid Windows task name/);
+    expect(() => resolveWindowsTaskXmlPath({ taskName: "../evil" })).toThrow(
+      /Invalid Windows task name/,
+    );
   });
 
   test("installs, inspects status, and uninstalls task XML with mocked schtasks", async () => {

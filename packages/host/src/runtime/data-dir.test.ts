@@ -87,7 +87,9 @@ describe("resolveDataDir", () => {
     expect(
       resolveDataDir({
         platform: "win32",
-        env: { [WINDOWS_LOCAL_APPDATA_ENV]: "C:\\Users\\Alice\\AppData\\Local" },
+        env: {
+          [WINDOWS_LOCAL_APPDATA_ENV]: "C:\\Users\\Alice\\AppData\\Local",
+        },
         homeDir: "C:\\Users\\Alice",
       }),
     ).toBe("C:\\Users\\Alice\\AppData\\Local\\PlayHost");
