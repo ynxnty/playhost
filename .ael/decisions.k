@@ -126,6 +126,7 @@ ael.Decision("host_layering") {
         ref.component("host_library"),
         ref.component("host_saves"),
         ref.component("host_delivery"),
+        ref.component("host_discovery"),
         ref.component("host_http"),
     ]
     rejected_alternatives = {
@@ -168,5 +169,16 @@ ael.Decision("web_fsd_architecture") {
         type_based_folders = "Allows uncontrolled cross-imports that cannot be verified cleanly.",
         file_based_routing = "Collides with the FSD pages layer and forces Steiger exceptions.",
         iframe_game_embed = "Causes iOS Safari audio, fullscreen, and keyboard focus issues.",
+    }
+}
+
+ael.Decision("bonjour_qr_discovery") {
+    title = "Bonjour and QR code discovery"
+    statement = "Player devices are guided to <MacName>.local via a QR code built in a single place without PIN or cookie values, shown only on loopback."
+    rationale = "DHCP rotates LAN IP addresses while embedding PINs in QR codes leaks credentials if photographed."
+    governs = [ref.component("host_discovery"), ref.component("host_http")]
+    rejected_alternatives = {
+        ip_only_url = "Breaks bookmarks whenever DHCP assigns a new LAN IP address.",
+        pin_in_qr_url = "Exposes the host PIN to anyone who sees or captures the QR image.",
     }
 }

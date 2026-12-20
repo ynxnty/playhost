@@ -1,0 +1,37 @@
+id: R0011-2-discovery-route-loopback
+language: TypeScript
+severity: error
+message: "R0011-2: /api/discovery route must pass requireLoopback middleware before the handler"
+files:
+  - "packages/host/src/http/**/*.ts"
+ignores:
+  - "packages/host/src/http/**/*.test.ts"
+rule:
+  kind: call_expression
+  has:
+    field: function
+    kind: member_expression
+    has:
+      field: property
+      kind: property_identifier
+      regex: "^(get|all|use|on)$"
+  all:
+    - has:
+        field: arguments
+        has:
+          any:
+            - kind: string
+            - kind: template_string
+          regex: '^[''"`]/api/discovery/?[''"`]$'
+    - not:
+        has:
+          field: arguments
+          has:
+            kind: identifier
+            regex: "^requireLoopback$"
+            precedes:
+              stopBy: end
+              any:
+                - kind: arrow_function
+                - kind: function_expression
+                - kind: identifier

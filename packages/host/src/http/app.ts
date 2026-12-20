@@ -15,6 +15,7 @@ import {
   InvalidGamePatchError,
   PatchGameNotFoundError,
 } from "../delivery";
+import type { DiscoveryService } from "../discovery";
 import {
   AlreadyRegisteredError,
   GameFolderOverlapError,
@@ -51,6 +52,7 @@ export function createHostApp(options: {
   accessService: AccessService;
   libraryService?: LibraryService;
   deliveryService?: DeliveryService;
+  discoveryService?: DiscoveryService;
   gamePatchStore?: GamePatchStore;
   savesService?: SavesService;
   registerRoutes?: (app: Hono<HostEnv>) => void;
@@ -59,6 +61,7 @@ export function createHostApp(options: {
     accessService,
     libraryService,
     deliveryService,
+    discoveryService,
     gamePatchStore,
     savesService,
     registerRoutes,
@@ -112,6 +115,15 @@ export function createHostApp(options: {
         authenticated: c.get("authenticated"),
         isLoopback: c.get("isLoopback"),
       });
+    })
+    .get("/api/discovery", requireLoopback, (c) => {
+      if (!discoveryService) {
+        return c.json({ error: "not_configured" as const }, 503);
+      }
+      const info = discoveryService.getDiscoveryInfo();
+      const pin = accessService.getPin();
+      c.header("Cache-Control", "no-store");
+      return c.json({ ...info, pin }, 200);
     })
     .post("/api/access/verify", async (c) => {
       const remoteAddress = c.get("remoteAddress");

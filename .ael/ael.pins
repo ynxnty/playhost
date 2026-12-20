@@ -140,6 +140,26 @@
         }
       }
     },
+    "invariant.qr_loopback_only": {
+      "verifier_symbols": {
+        "packages::host::src::http::app.test::host_http_access_control::exposes_loopback_only_get_api_discovery_without_embedding_pin_or_cookie_in_qr_urls_r0011_1_r0011_2": {
+          "file": "packages/host/src/http/app.test.ts",
+          "body_hash": "3dae3fda55791811591ba6317c0a10e34a8226d8b4fde498ca9718d035c280fd"
+        }
+      }
+    },
+    "invariant.qr_url_no_pin_or_cookie": {
+      "verifier_symbols": {
+        "packages::host::src::discovery::discovery.test::host_discovery_url_builder_and_qr_encoder_r0011_1::builds_bare_root_bonjour_and_ipv4_urls_for_default_port_80_and_custom_ports": {
+          "file": "packages/host/src/discovery/discovery.test.ts",
+          "body_hash": "386965fc8b4bae841a87bbc5eab8de1c52f87c48504404ce0ea523b9f8ff3216"
+        },
+        "packages::host::src::discovery::discovery.test::host_discovery_url_builder_and_qr_encoder_r0011_1::never_includes_query_strings_fragments_credentials_pin_or_cookie_in_discovery_urls_or_qr_payload": {
+          "file": "packages/host/src/discovery/discovery.test.ts",
+          "body_hash": "4c1f9d7ff4babeeafcd6e07a5ba4519bdabb1f85cd0546f4d5c776cdc11a7d8c"
+        }
+      }
+    },
     "invariant.readonly_game_folder": {
       "verifier_symbols": {
         "packages::host::src::library::library.test::createlibraryservice_r0001_1_r0001_2_r0008_2::registers_a_strictly_read_only_game_folder_without_writing_to_it_r0001_1": {
@@ -207,6 +227,24 @@
         "packages::host::src::delivery::inject.test::injectcompatscripts_r0006_3::ignores_commented_out_script_tags_and_preserves_leading_doctype": {
           "file": "packages/host/src/delivery/inject.test.ts",
           "body_hash": "06f09ebd7dfff2e5f501b631c215ac33a3ed2ba99ed23ee1530a6db823f6b052"
+        }
+      }
+    },
+    "operation.host_discovery::build_discovery_urls": {
+      "signatures": {
+        "packages::host::src::discovery::url::buildHostDiscoveryUrls": {
+          "file": "packages/host/src/discovery/url.ts",
+          "signature_hash": "271febc601c62ecbda72f48d8ba4354bb504323a4e3a5a058584e4c934e9b695"
+        }
+      },
+      "verifier_symbols": {
+        "packages::host::src::discovery::discovery.test::host_discovery_url_builder_and_qr_encoder_r0011_1::builds_bare_root_bonjour_and_ipv4_urls_for_default_port_80_and_custom_ports": {
+          "file": "packages/host/src/discovery/discovery.test.ts",
+          "body_hash": "386965fc8b4bae841a87bbc5eab8de1c52f87c48504404ce0ea523b9f8ff3216"
+        },
+        "packages::host::src::discovery::discovery.test::host_discovery_url_builder_and_qr_encoder_r0011_1::normalizes_hostnames_into_valid_local_bonjour_names": {
+          "file": "packages/host/src/discovery/discovery.test.ts",
+          "body_hash": "3d476deddd6d5035beae167b29e2c90cd3b04932bceec5ed8aad31de1985aa41"
         }
       }
     },

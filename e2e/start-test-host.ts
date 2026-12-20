@@ -2,6 +2,7 @@ import { join, resolve } from "node:path";
 import {
   access,
   delivery,
+  discovery,
   http,
   library,
   runtime,
@@ -44,10 +45,21 @@ const deliveryService = delivery.createDeliveryService({
   webDistDir,
   gamePatchStore,
 });
+let boundPort = 0;
+const envBonjourHost = process.env.PLAYHOST_TEST_BONJOUR_HOST?.trim();
+const envLanIps = process.env.PLAYHOST_TEST_LAN_IPS?.split(",")
+  .map((s) => s.trim())
+  .filter((s) => s.length > 0);
+const discoveryService = discovery.createDiscoveryService({
+  getPort: () => boundPort,
+  ...(envBonjourHost ? { getLocalHostName: () => envBonjourHost } : {}),
+  ...(envLanIps !== undefined ? { getLanIpv4Addresses: () => envLanIps } : {}),
+});
 const app = http.createHostApp({
   accessService,
   libraryService,
   deliveryService,
+  discoveryService,
   gamePatchStore,
   savesService,
 });
@@ -57,11 +69,13 @@ const server = runtime.startHostServer({
   port: 0,
   fetch: (req, env) => app.fetch(req, env),
 });
+boundPort = server.port;
 
 const pin = await accessService.getPin();
 process.stdout.write(
   `${JSON.stringify({
     url: `http://127.0.0.1:${server.port}`,
+    port: server.port,
     gameId: registered?.id ?? "",
     pin,
     dataDir,

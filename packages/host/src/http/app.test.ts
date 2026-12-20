@@ -19,6 +19,7 @@ import {
   createGamePatchStore,
   GAME_PATCH_FILENAME,
 } from "../delivery";
+import { createDiscoveryService, encodeQrCode } from "../discovery";
 import { createLibraryService } from "../library";
 import { resolveDataDir, resolveGamePatchDir } from "../runtime";
 import { createSavesService } from "../saves";
@@ -1068,5 +1069,110 @@ describe("host HTTP access control", () => {
         })
       ).status,
     ).toBe(500);
+  });
+
+  test("exposes loopback-only GET /api/discovery without embedding PIN or cookie in QR URLs (R0011-1, R0011-2)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "playhost-discovery-http-"));
+    tempDirs.push(root);
+    const dataDir = resolveDataDir({ overrideDir: join(root, "data") });
+    const accessService = await createAccessService({ dataDir });
+    const pin = accessService.getPin();
+    const discoveryService = createDiscoveryService({
+      getPort: () => 4567,
+      getLocalHostName: () => "demo-mac",
+      getLanIpv4Addresses: () => ["192.168.10.20"],
+    });
+    const app = createHostApp({
+      accessService,
+      discoveryService,
+    });
+
+    // Unauthenticated non-loopback -> 401.
+    expect(
+      (
+        await app.request(
+          "http://demo-mac.local:4567/api/discovery",
+          undefined,
+          {
+            remoteAddress: "192.168.10.50",
+          },
+        )
+      ).status,
+    ).toBe(401);
+
+    // Authenticated non-loopback with valid PIN cookie and spoofed forwarding header -> 403.
+    const verifyRes = await app.request(
+      "http://demo-mac.local:4567/api/access/verify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      },
+      { remoteAddress: "192.168.10.50" },
+    );
+    const cookiePair =
+      (verifyRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    const lanRes = await app.request(
+      "http://demo-mac.local:4567/api/discovery",
+      {
+        headers: {
+          Cookie: cookiePair,
+          "X-Forwarded-For": "127.0.0.1",
+        },
+      },
+      { remoteAddress: "192.168.10.50" },
+    );
+    expect(lanRes.status).toBe(403);
+    expect(await lanRes.json()).toEqual({ error: "loopback_only" });
+
+    // Loopback -> 200 with Cache-Control: no-store and QR strictly encoding bonjourUrl.
+    const localRes = await app.request(
+      "http://localhost/api/discovery",
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(localRes.status).toBe(200);
+    expect(localRes.headers.get("cache-control")).toBe("no-store");
+    const body = (await localRes.json()) as {
+      bonjourHost: string;
+      bonjourUrl: string;
+      ipUrls: string[];
+      port: number;
+      qr: { size: number; path: string };
+      pin: string;
+    };
+    expect(body.bonjourHost).toBe("demo-mac.local");
+    expect(body.bonjourUrl).toBe("http://demo-mac.local:4567/");
+    expect(body.ipUrls).toEqual(["http://192.168.10.20:4567/"]);
+    expect(body.port).toBe(4567);
+    expect(body.pin).toBe(pin);
+    expect(body.qr).toEqual(encodeQrCode("http://demo-mac.local:4567/"));
+    for (const url of [body.bonjourUrl, ...body.ipUrls]) {
+      expect(url).not.toContain(pin);
+      expect(url).not.toContain("playhost_device");
+      expect(url).not.toContain("?");
+      expect(url).not.toContain("#");
+    }
+
+    // IPv6 loopback -> 200.
+    expect(
+      (
+        await app.request("http://[::1]/api/discovery", undefined, {
+          remoteAddress: "::1",
+        })
+      ).status,
+    ).toBe(200);
+
+    // Without discoveryService configured, loopback returns 503.
+    const unconfiguredApp = createHostApp({ accessService });
+    expect(
+      (
+        await unconfiguredApp.request(
+          "http://localhost/api/discovery",
+          undefined,
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(503);
   });
 });

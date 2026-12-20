@@ -155,13 +155,13 @@
     "description": "ゲーム置き場とデータディレクトリが重なる設定を拒否する"
   },
   "R0011-1": {
-    "status": "planned",
-    "issue": 10,
+    "status": "enforced",
+    "check": "ael+ast-grep+unit:R0011-1",
     "description": "QR コード用 URL 組み立ては1か所のみで PIN / Cookie を含めない"
   },
   "R0011-2": {
-    "status": "planned",
-    "issue": 10,
+    "status": "enforced",
+    "check": "ael+ast-grep+unit+e2e:R0011-2",
     "description": "QR コード表示画面はループバックのみ応答する"
   },
   "R0012-1": {

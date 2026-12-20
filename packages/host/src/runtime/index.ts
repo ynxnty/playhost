@@ -27,6 +27,13 @@ export {
   writeTextFile,
 } from "./fs";
 export {
+  filterLanIpv4Addresses,
+  getLocalHostName,
+  isExcludedIpv4,
+  isValidIpv4,
+  listLanIpv4Addresses,
+} from "./network";
+export {
   type HostRequestEnv,
   type HostServerHandle,
   startHostServer,

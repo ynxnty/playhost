@@ -22,6 +22,16 @@ export {
   PLAYHOST_GLOBAL_KEY,
 } from "./compat";
 export {
+  type DiscoveryErrorCode,
+  DiscoveryErrorCodeSchema,
+  type DiscoveryErrorResponse,
+  DiscoveryErrorResponseSchema,
+  type HostDiscoveryResponse,
+  HostDiscoveryResponseSchema,
+  type QrCodeData,
+  QrCodeDataSchema,
+} from "./discovery";
+export {
   type ConfirmRelinkRequest,
   ConfirmRelinkRequestSchema,
   type GameEngine,
