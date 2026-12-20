@@ -101,6 +101,16 @@ export function checkFixtures(options: { rootDir: string }): CheckResult {
     }
 
     if (
+      !relPath.startsWith("fixtures/") &&
+      (lowerBase === "patch.json" || lowerBase.endsWith(".patch.json"))
+    ) {
+      errors.push(
+        `[R0006-2] Game patch file must not exist outside fixtures/ or data directory: ${relPath}`,
+      );
+      continue;
+    }
+
+    if (
       FORBIDDEN_GAME_DATA_EXTENSIONS.has(ext) ||
       FORBIDDEN_GAME_DATA_FILENAMES.has(lowerBase) ||
       FORBIDDEN_MAP_JSON_PATTERN.test(lowerBase)
@@ -138,7 +148,7 @@ export function checkFixtures(options: { rootDir: string }): CheckResult {
   return {
     errors,
     warnings: [],
-    summary: `Fixture hygiene check: verified R0009-3 and R0009-4 under ${rootDir}`,
+    summary: `Fixture hygiene check: verified R0006-2, R0009-3, and R0009-4 under ${rootDir}`,
   };
 }
 

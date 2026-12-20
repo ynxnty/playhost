@@ -13,9 +13,14 @@ import {
   PIN_LOCKOUT_DURATION_MS,
   PIN_MAX_FAILED_ATTEMPTS,
 } from "../access";
-import { COMPAT_BUNDLE_URL_PATH, createDeliveryService } from "../delivery";
+import {
+  COMPAT_BUNDLE_URL_PATH,
+  createDeliveryService,
+  createGamePatchStore,
+  GAME_PATCH_FILENAME,
+} from "../delivery";
 import { createLibraryService } from "../library";
-import { resolveDataDir } from "../runtime";
+import { resolveDataDir, resolveGamePatchDir } from "../runtime";
 import { createSavesService } from "../saves";
 import { createHostApp } from "./app";
 import { requireLoopback } from "./middleware";
@@ -889,5 +894,179 @@ describe("host HTTP access control", () => {
     expect(libraryService.getGame(game.id)?.lastPlayedAt).toBe(
       "2026-12-20T15:00:00.000Z",
     );
+  });
+
+  test("exposes loopback-only Game Patch API and rejects invalid schema (R0006-2, R0006-4)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "playhost-patch-http-"));
+    tempDirs.push(root);
+    const dataDir = resolveDataDir({ overrideDir: join(root, "data") });
+    const gameDir = join(root, "mv-game");
+    mkdirSync(join(gameDir, "js"), { recursive: true });
+    mkdirSync(join(gameDir, "data"), { recursive: true });
+    writeFileSync(
+      join(gameDir, "index.html"),
+      `<!DOCTYPE html><html><body><script src="js/main.js"></script></body></html>`,
+    );
+    writeFileSync(join(gameDir, "js", "rpg_core.js"), "// mv");
+    writeFileSync(join(gameDir, "js", "main.js"), "// main");
+    writeFileSync(
+      join(gameDir, "data", "System.json"),
+      JSON.stringify({ gameTitle: "Patch HTTP MV" }),
+    );
+
+    const accessService = await createAccessService({ dataDir });
+    const pin = accessService.getPin();
+    const libraryService = await createLibraryService({ dataDir });
+    const game = await libraryService.registerByPath(gameDir);
+    const gamePatchStore = createGamePatchStore({
+      dataDir,
+      isKnownGame: (id) => libraryService.getGame(id) !== undefined,
+    });
+    const deliveryService = createDeliveryService({
+      libraryService,
+      compatBundlePath: resolve(
+        import.meta.dir,
+        "..",
+        "..",
+        "..",
+        "compat",
+        "dist",
+        "compat.iife.js",
+      ),
+      gamePatchStore,
+    });
+    const app = createHostApp({
+      accessService,
+      libraryService,
+      deliveryService,
+      gamePatchStore,
+    });
+
+    // Authenticate a LAN client via PIN.
+    const verifyRes = await app.request(
+      "http://playhost.local/api/access/verify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      },
+      { remoteAddress: "192.168.1.90" },
+    );
+    const cookie = verifyRes.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+    // Non-loopback client is blocked with 403 even with valid PIN cookie.
+    expect(
+      (
+        await app.request(
+          `http://playhost.local/api/games/${game.id}/patch`,
+          { headers: { Cookie: cookie } },
+          { remoteAddress: "192.168.1.90" },
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await app.request(
+          `http://playhost.local/api/games/${game.id}/patch`,
+          {
+            method: "PUT",
+            headers: { Cookie: cookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ version: 1, operations: [] }),
+          },
+          { remoteAddress: "192.168.1.90" },
+        )
+      ).status,
+    ).toBe(403);
+
+    // Loopback PUT/GET validation & round-trip.
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/patch`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "text/plain" },
+            body: "bad",
+          },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(415);
+
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/patch`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              version: 1,
+              operations: [{ type: "unknown_op" }],
+            }),
+          },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(400);
+
+    const payload = {
+      version: 1,
+      operations: [{ type: "disable_plugin", pluginName: "BadPlugin" }],
+    };
+    const putRes = await app.request(
+      `http://localhost/api/games/${game.id}/patch`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(putRes.status).toBe(200);
+    expect(putRes.headers.get("cache-control")).toBe("no-store");
+    expect(await putRes.json()).toEqual({ gameId: game.id, patch: payload });
+
+    const getRes = await app.request(
+      `http://localhost/api/games/${game.id}/patch`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(getRes.status).toBe(200);
+    expect(await getRes.json()).toEqual({ gameId: game.id, patch: payload });
+
+    // Unknown game -> 404.
+    expect(
+      (
+        await app.request(
+          "http://localhost/api/games/unknown_game_01/patch",
+          undefined,
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(404);
+
+    // Tampered patch.json on disk -> 500 invalid_patch on both API and game delivery.
+    writeFileSync(
+      join(resolveGamePatchDir(game.id, dataDir), GAME_PATCH_FILENAME),
+      JSON.stringify({ version: 1, operations: [{ type: "bad_op" }] }),
+      "utf8",
+    );
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/patch`,
+          undefined,
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(500);
+    expect(
+      (
+        await app.request(`http://localhost/games/${game.id}/`, undefined, {
+          remoteAddress: "127.0.0.1",
+        })
+      ).status,
+    ).toBe(500);
   });
 });

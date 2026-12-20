@@ -8,6 +8,7 @@
     "playwright.config.ts",
     "scripts/**/*.ts",
     "packages/compat/src/**/*.test.ts",
+    "packages/contract/src/**/*.test.ts",
     "packages/web/src/**/*.test.ts"
   ]
 }

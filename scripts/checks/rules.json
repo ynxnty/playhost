@@ -90,8 +90,8 @@
     "description": "共通パッチのソースコードに特定ゲームの識別リテラルを含めない"
   },
   "R0006-2": {
-    "status": "planned",
-    "issue": 11,
+    "status": "enforced",
+    "check": "ast-grep+fixtures+unit:R0006-2",
     "description": "個別パッチはデータディレクトリ配下にのみ置く"
   },
   "R0006-3": {
@@ -100,8 +100,8 @@
     "description": "互換パッチは常に 共通パッチ → 個別パッチ の順で適用する"
   },
   "R0006-4": {
-    "status": "planned",
-    "issue": 11,
+    "status": "enforced",
+    "check": "ael+unit:R0006-4",
     "description": "個別パッチの宣言はスキーマ検証し未知の操作を拒否する"
   },
   "R0008-1": {

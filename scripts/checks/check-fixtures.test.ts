@@ -110,4 +110,12 @@ describe("checkFixtures (R0009-3, R0009-4)", () => {
     expect(result.errors.some((e) => e.includes("leak.ttf"))).toBe(true);
     expect(result.errors.some((e) => e.includes("rmmz_core.js"))).toBe(true);
   });
+
+  test("rejects patch.json files outside fixtures/ (R0006-2)", () => {
+    const root = createRepoFixture();
+    writeFileSync(join(root, "patch.json"), "{}", "utf8");
+    writeFileSync(join(root, "game.patch.json"), "{}", "utf8");
+    const result = checkFixtures({ rootDir: root });
+    expect(result.errors.filter((e) => e.includes("R0006-2")).length).toBe(2);
+  });
 });

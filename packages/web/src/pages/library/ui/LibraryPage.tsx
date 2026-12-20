@@ -127,6 +127,7 @@ export function LibraryPage() {
           />
           {isLoopback ? (
             <HostPanel
+              games={games}
               relinkCandidates={relinkCandidates}
               onChanged={() => void loadData()}
             />

@@ -88,7 +88,7 @@ ael.Component("host_delivery") {
         ael.Forbid(ref.component("ext_node_fs")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("ext_bun_runtime")) {per = [ref.decision("bun_hono_runtime")]},
     ]
-    preserves = [ref.invariant("patch_injection_order"), ref.invariant("thumbnail_readonly_decrypt")]
+    preserves = [ref.invariant("patch_injection_order"), ref.invariant("thumbnail_readonly_decrypt"), ref.invariant("game_patch_schema_validated")]
 }
 
 ael.Component("host_http") {
@@ -180,6 +180,13 @@ ael.Invariant("thumbnail_readonly_decrypt") {
     scope = [ref.component("host_delivery")]
 }
 
+ael.Invariant("game_patch_schema_validated") {
+    title = "Game patch schema strictly validated"
+    statement = "Per-game patches live under the host data directory by game ID and reject unknown operations on both write and load."
+    category = "security"
+    scope = [ref.component("host_delivery"), ref.component("host_http")]
+}
+
 # Bound invariants and code anchors.
 impl.Bind(ref.invariant("data_dir_no_overlap")) {
     verified_by = [
@@ -243,6 +250,14 @@ impl.Bind(ref.invariant("thumbnail_readonly_decrypt")) {
         impl.symbol("decryptrpgmakerimage::decrypts_valid_mv_mz_encrypted_png_bytes_in_memory", file="packages/host/src/delivery/thumbnail.test.ts"),
         impl.symbol("resolvegamethumbnail::decrypts_encrypted_mv_rpgmvp_and_mz_png_title_images_without_mutating_disk", file="packages/host/src/delivery/thumbnail.test.ts"),
         impl.symbol("resolvegamethumbnail::rejects_traversal_title1name_and_falls_back_to_icon_icon_png", file="packages/host/src/delivery/thumbnail.test.ts"),
+    ]
+}
+
+impl.Bind(ref.invariant("game_patch_schema_validated")) {
+    verified_by = [
+        impl.symbol("gamepatchstore_and_application_r0006_2_r0006_3_r0006_4::stores_validated_patches_strictly_under_resolvegamepatchdir_and_rejects_unknown_ops_on_write_and_load", file="packages/host/src/delivery/patches.test.ts"),
+        impl.symbol("gamepatchstore_and_application_r0006_2_r0006_3_r0006_4::applies_all_4_operations_at_delivery_time_strictly_after_common_patch_without_touching_the_game_folder", file="packages/host/src/delivery/patches.test.ts"),
+        impl.symbol("host_http_access_control::exposes_loopback_only_game_patch_api_and_rejects_invalid_schema_r0006_2_r0006_4", file="packages/host/src/http/app.test.ts"),
     ]
 }
 
