@@ -10,7 +10,12 @@ rule:
       has:
         field: source
         kind: string
-        regex: '^[''"](react|react-dom|tailwindcss|@tailwindcss/|@radix-ui/|class-variance-authority|lucide-react|tailwind-merge|@playhost/web)([/''"]|$)'
+        regex: '^[''"](react|react-dom|tailwindcss|@tailwindcss/|@radix-ui/|class-variance-authority|lucide-react|tailwind-merge|clsx|@playhost/web)([/''"]|$)'
+    - kind: export_statement
+      has:
+        field: source
+        kind: string
+        regex: '^[''"](react|react-dom|tailwindcss|@tailwindcss/|@radix-ui/|class-variance-authority|lucide-react|tailwind-merge|clsx|@playhost/web)([/''"]|$)'
     - kind: call_expression
       all:
         - any:
@@ -25,7 +30,7 @@ rule:
             field: arguments
             has:
               kind: string
-              regex: '^[''"](react|react-dom|tailwindcss|@tailwindcss/|@radix-ui/|class-variance-authority|lucide-react|tailwind-merge|@playhost/web)([/''"]|$)'
+              regex: '^[''"](react|react-dom|tailwindcss|@tailwindcss/|@radix-ui/|class-variance-authority|lucide-react|tailwind-merge|clsx|@playhost/web)([/''"]|$)'
 ---
 id: R0013-4-compat-no-react-shadcn-tailwind-tsx
 language: Tsx
@@ -34,8 +39,29 @@ message: "R0013-4: compat must not depend on React, shadcn/ui, Tailwind, or web"
 files:
   - "packages/compat/src/**/*.tsx"
 rule:
-  kind: import_statement
-  has:
-    field: source
-    kind: string
-    regex: '^[''"](react|react-dom|tailwindcss|@tailwindcss/|@radix-ui/|class-variance-authority|lucide-react|tailwind-merge|@playhost/web)([/''"]|$)'
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        kind: string
+        regex: '^[''"](react|react-dom|tailwindcss|@tailwindcss/|@radix-ui/|class-variance-authority|lucide-react|tailwind-merge|clsx|@playhost/web)([/''"]|$)'
+    - kind: export_statement
+      has:
+        field: source
+        kind: string
+        regex: '^[''"](react|react-dom|tailwindcss|@tailwindcss/|@radix-ui/|class-variance-authority|lucide-react|tailwind-merge|clsx|@playhost/web)([/''"]|$)'
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: '^[''"](react|react-dom|tailwindcss|@tailwindcss/|@radix-ui/|class-variance-authority|lucide-react|tailwind-merge|clsx|@playhost/web)([/''"]|$)'

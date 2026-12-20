@@ -44,6 +44,7 @@ impl.Bind(ref.component("ext_web_ui_frameworks")) {
         "class-variance-authority",
         "lucide-react",
         "tailwind-merge",
+        "clsx",
         "@radix-ui/react-slot",
     ]
 }

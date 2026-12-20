@@ -5,8 +5,13 @@ message: "R0013-7: web UI must not register or reference Service Workers"
 files:
   - "packages/web/**/*.ts"
 rule:
-  kind: property_identifier
-  regex: "^serviceWorker$"
+  any:
+    - kind: property_identifier
+      regex: "^serviceWorker$"
+    - kind: shorthand_property_identifier_pattern
+      regex: "^serviceWorker$"
+    - kind: string
+      regex: '^[''"]serviceWorker[''"]$'
 ---
 id: R0013-7-web-no-service-worker-tsx
 language: Tsx
@@ -15,5 +20,10 @@ message: "R0013-7: web UI must not register or reference Service Workers"
 files:
   - "packages/web/**/*.tsx"
 rule:
-  kind: property_identifier
-  regex: "^serviceWorker$"
+  any:
+    - kind: property_identifier
+      regex: "^serviceWorker$"
+    - kind: shorthand_property_identifier_pattern
+      regex: "^serviceWorker$"
+    - kind: string
+      regex: '^[''"]serviceWorker[''"]$'

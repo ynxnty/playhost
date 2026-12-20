@@ -287,6 +287,29 @@ export function checkPackages(options: { rootDir: string }): CheckResult {
         "[R0013-6] routeTree.gen.ts must not exist in packages/web; use code-based TanStack Router in app/",
       );
     }
+    const indexHtmlPath = join(webDir, "index.html");
+    if (existsSync(indexHtmlPath)) {
+      const indexHtml = readFileSync(indexHtmlPath, "utf8");
+      if (/serviceWorker/i.test(indexHtml)) {
+        errors.push(
+          "[R0013-7] packages/web/index.html must not register or reference Service Workers",
+        );
+      }
+      if (/<iframe\b/i.test(indexHtml)) {
+        errors.push(
+          "[R0013-8] packages/web/index.html must not contain <iframe>",
+        );
+      }
+    }
+    const publicDir = join(webDir, "public");
+    if (
+      hasFileNamed(publicDir, "sw.js") ||
+      hasFileNamed(publicDir, "service-worker.js")
+    ) {
+      errors.push(
+        "[R0013-7] packages/web/public must not contain Service Worker scripts (sw.js / service-worker.js)",
+      );
+    }
   }
 
   return {

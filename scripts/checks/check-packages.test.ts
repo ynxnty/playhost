@@ -235,11 +235,27 @@ describe("checkPackages", () => {
       "// generated",
       "utf8",
     );
+    writeFileSync(
+      join(webRouterSwRoot, "packages", "web", "index.html"),
+      '<script>navigator.serviceWorker.register("/sw.js")</script><iframe src="/games/1/"></iframe>',
+      "utf8",
+    );
+    mkdirSync(join(webRouterSwRoot, "packages", "web", "public"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(webRouterSwRoot, "packages", "web", "public", "sw.js"),
+      "// sw",
+      "utf8",
+    );
     const errors = checkPackages({ rootDir: webRouterSwRoot }).errors;
     expect(errors.some((e) => e.includes("R0013-3"))).toBe(true);
     expect(errors.some((e) => e.includes("src/components"))).toBe(true);
     expect(errors.some((e) => e.includes("R0013-6"))).toBe(true);
     expect(errors.some((e) => e.includes("routeTree.gen.ts"))).toBe(true);
     expect(errors.some((e) => e.includes("R0013-7"))).toBe(true);
+    expect(errors.some((e) => e.includes("index.html"))).toBe(true);
+    expect(errors.some((e) => e.includes("sw.js"))).toBe(true);
+    expect(errors.some((e) => e.includes("R0013-8"))).toBe(true);
   });
 });

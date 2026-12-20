@@ -33,11 +33,15 @@ files:
 ignores:
   - "packages/web/src/app/**"
 rule:
-  kind: call_expression
-  has:
-    field: function
-    kind: identifier
-    regex: "^(createRoute|createRootRoute|createRootRouteWithContext|createRouter|createFileRoute)$"
+  any:
+    - kind: call_expression
+      has:
+        field: function
+        regex: "(^|\\.)(createRoute|createRootRoute|createRootRouteWithContext|createRouter|createFileRoute)$"
+    - kind: import_specifier
+      has:
+        field: name
+        regex: "^(createRoute|createRootRoute|createRootRouteWithContext|createRouter|createFileRoute)$"
 ---
 id: R0013-6-routes-in-app-only-tsx
 language: Tsx
@@ -48,8 +52,12 @@ files:
 ignores:
   - "packages/web/src/app/**"
 rule:
-  kind: call_expression
-  has:
-    field: function
-    kind: identifier
-    regex: "^(createRoute|createRootRoute|createRootRouteWithContext|createRouter|createFileRoute)$"
+  any:
+    - kind: call_expression
+      has:
+        field: function
+        regex: "(^|\\.)(createRoute|createRootRoute|createRootRouteWithContext|createRouter|createFileRoute)$"
+    - kind: import_specifier
+      has:
+        field: name
+        regex: "^(createRoute|createRootRoute|createRootRouteWithContext|createRouter|createFileRoute)$"
