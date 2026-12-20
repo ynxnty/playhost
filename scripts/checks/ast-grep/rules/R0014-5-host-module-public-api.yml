@@ -1,0 +1,24 @@
+id: R0014-5-host-module-public-api
+language: TypeScript
+severity: error
+message: "R0014-5: cross-module imports inside packages/host/src must go through index.ts"
+files:
+  - "packages/host/src/**/*.ts"
+rule:
+  any:
+    - all:
+        - kind: import_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"](\.\./|\./)(library|saves|access|delivery|discovery|runtime)/[^''"]+[''"]$'
+            not:
+              regex: '^[''"](\.\./|\./)(library|saves|access|delivery|discovery|runtime)/index(\.ts)?[''"]$'
+    - all:
+        - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"](\.\./|\./)(library|saves|access|delivery|discovery|runtime)/[^''"]+[''"]$'
+            not:
+              regex: '^[''"](\.\./|\./)(library|saves|access|delivery|discovery|runtime)/index(\.ts)?[''"]$'

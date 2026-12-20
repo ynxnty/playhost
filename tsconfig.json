@@ -4,7 +4,6 @@
     "types": ["bun"]
   },
   "include": [
-    "ael/**/*.ts",
     "e2e/**/*.ts",
     "playwright.config.ts",
     "scripts/**/*.ts",

@@ -102,11 +102,17 @@ function findJobNames(jobsSection: string): string[] {
   return jobNames;
 }
 
-function findJobBlockRunningAel(jobsSection: string): string | null {
+function findJobBlockRunningAel(jobsSection: string): {
+  name: string;
+  body: string;
+  commands: string[];
+} | null {
   for (const name of findJobNames(jobsSection)) {
     const body = extractIndentedSubBlock(jobsSection, 2, name);
-    if (body && /(?:^|\s)run:\s*(?:\.\/)?AEL\.sh(?:\s|$)/m.test(body)) {
-      return body;
+    if (!body) continue;
+    const commands = extractRunCommandsFromJob(body);
+    if (commands.some((cmd) => /\bael\s+check\b/.test(cmd))) {
+      return { name, body, commands };
     }
   }
   return null;
@@ -158,7 +164,7 @@ function splitChainedCommands(command: string): string[] {
 
 function isAllowedPlaywrightSegment(segment: string): boolean {
   const lower = segment.toLowerCase();
-  if (/^(?:\.\/)?ael\.sh(?:\s|$)/.test(lower)) {
+  if (/^(?:bun\s+run\s+test:e2e|ael\s+(?:check|diff))\b/.test(lower)) {
     return true;
   }
   return /(?:^|\/)(?:node|npx)\s+.*playwright/.test(lower);
@@ -232,19 +238,37 @@ export function checkCiWorkflow(options: {
     errors.push("[R0009-2] CI workflow must trigger on push to main");
   }
 
-  const aelJobBlock = findJobBlockRunningAel(jobsSection);
-  if (!aelJobBlock) {
-    errors.push("[R0009-2] CI workflow must have a job that executes ./AEL.sh");
+  const aelJob = findJobBlockRunningAel(jobsSection);
+  if (!aelJob) {
+    errors.push(
+      "[R0009-2] CI workflow must have a job that executes `ael check --strict`",
+    );
   } else {
-    if (/continue-on-error:\s*true\b/.test(aelJobBlock)) {
+    if (/continue-on-error:\s*true\b/.test(aelJob.body)) {
       errors.push(
-        "[R0009-2] The job running AEL.sh must not set continue-on-error: true",
+        "[R0009-2] The job running `ael check` must not set continue-on-error: true",
       );
     }
-    if (/run:\s*(?:\.\/)?AEL\.sh[^\n]*\|\|\s*true\b/.test(aelJobBlock)) {
+    const checkCmd = aelJob.commands.find((cmd) => /\bael\s+check\b/.test(cmd));
+    if (checkCmd && !/--strict\b/.test(checkCmd)) {
+      errors.push("[R0009-2] CI `ael check` command must pass `--strict`");
+    }
+    if (
+      aelJob.commands.some((cmd) =>
+        /\b(ael\s+check|check:static|test:e2e)\b[^\n]*\|\|\s*true\b/.test(cmd),
+      )
+    ) {
       errors.push(
-        "[R0009-2] The step running AEL.sh must not swallow failures with `|| true`",
+        "[R0009-2] CI AEL/check/E2E steps must not swallow failures with `|| true`",
       );
+    }
+    if (
+      !aelJob.commands.some((cmd) => /\bbun\s+run\s+check:static\b/.test(cmd))
+    ) {
+      errors.push("[R0009-2] CI workflow must execute `bun run check:static`");
+    }
+    if (!aelJob.commands.some((cmd) => /\bbun\s+run\s+test:e2e\b/.test(cmd))) {
+      errors.push("[R0009-2] CI workflow must execute `bun run test:e2e`");
     }
   }
 
@@ -265,7 +289,7 @@ export function checkCiWorkflow(options: {
 }
 
 if (import.meta.main) {
-  const rootDir = resolve(import.meta.dir, "..");
+  const rootDir = resolve(import.meta.dir, "..", "..");
   const result = checkCiWorkflow({
     workflowPath: join(rootDir, ".github", "workflows", "ci.yml"),
   });

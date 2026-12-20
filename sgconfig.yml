@@ -1,2 +1,2 @@
 ruleDirs:
-  - ael/ast-grep/rules
+  - scripts/checks/ast-grep/rules
