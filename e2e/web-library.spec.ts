@@ -146,13 +146,30 @@ test.describe("Web UI library and PIN E2E (Issue #8)", () => {
       page.locator(`[data-testid="game-last-played-${host.info.gameId}"]`),
     ).toContainText("未プレイ");
 
-    // Thumbnail image loads from host thumbnail endpoint.
+    // Thumbnail image loads from host thumbnail endpoint (wait for lazy load completion).
     const thumbImg = card.locator("img");
     await expect(thumbImg).toBeVisible();
-    const thumbWidth = await thumbImg.evaluate(
-      (el) => (el as unknown as { naturalWidth: number }).naturalWidth,
-    );
-    expect(thumbWidth).toBeGreaterThan(0);
+    await expect
+      .poll(() =>
+        thumbImg.evaluate((el) => {
+          const img = el as unknown as {
+            complete: boolean;
+            naturalWidth: number;
+          };
+          return img.complete && img.naturalWidth > 0;
+        }),
+      )
+      .toBe(true);
+
+    // iPad touch targets on Library page meet 44px minimum height.
+    const refreshBtn = page.getByRole("button", { name: "更新" });
+    const launchLink = card.locator('a[href^="/games/"]');
+    expect(
+      (await refreshBtn.boundingBox())?.height ?? 0,
+    ).toBeGreaterThanOrEqual(43.99);
+    expect(
+      (await launchLink.boundingBox())?.height ?? 0,
+    ).toBeGreaterThanOrEqual(43.99);
 
     // No iframe (R0013-8) and no Service Worker (R0013-7).
     expect(await page.locator("iframe").count()).toBe(0);
@@ -192,7 +209,15 @@ test.describe("Web UI library and PIN E2E (Issue #8)", () => {
     for (const icon of manifest.icons) {
       const iconRes = await page.request.get(`${host.info.url}${icon.src}`);
       expect(iconRes.status()).toBe(200);
+      expect(iconRes.headers()["cache-control"]).toBe("no-cache");
     }
+    const faviconRes = await page.request.get(`${host.info.url}/favicon.ico`);
+    expect(faviconRes.status()).toBe(200);
+    const touchIconRes = await page.request.get(
+      `${host.info.url}/assets/apple-touch-icon.png`,
+    );
+    expect(touchIconRes.status()).toBe(200);
+    expect(touchIconRes.headers()["cache-control"]).toBe("no-cache");
 
     // Tap the game card launch link -> top-level navigation to /games/:gameId/.
     await card.locator('a[href^="/games/"]').tap();
