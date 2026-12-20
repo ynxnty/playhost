@@ -17,5 +17,6 @@ export {
   createDeliveryService,
   type DeliveredAsset,
   type DeliveryService,
+  type EmbeddedStaticAssets,
 } from "./service";
 export { decryptRpgMakerImage, resolveGameThumbnail } from "./thumbnail";

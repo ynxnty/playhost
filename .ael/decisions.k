@@ -128,6 +128,7 @@ ael.Decision("host_layering") {
         ref.component("host_delivery"),
         ref.component("host_discovery"),
         ref.component("host_http"),
+        ref.component("host_cli"),
     ]
     rejected_alternatives = {
         direct_fs_in_domains = "Scatters runtime assumptions and breaks strict read-only auditing.",

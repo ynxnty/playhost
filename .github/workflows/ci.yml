@@ -66,3 +66,5 @@ jobs:
       - run: bun run build:compat
       - run: bun run build:web
       - run: bun run test
+      - run: bun run build:bin
+      - run: bun run test:bin

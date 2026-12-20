@@ -27,6 +27,24 @@ export {
   writeTextFile,
 } from "./fs";
 export {
+  buildLaunchAgentPlistXml,
+  escapeXml,
+  getLaunchAgentStatus,
+  type InstallLaunchAgentOptions,
+  type InstallLaunchAgentResult,
+  installLaunchAgent,
+  LAUNCHD_LABEL,
+  type LaunchAgentPlistOptions,
+  type LaunchAgentStatus,
+  type LaunchctlResult,
+  type LaunchctlRunner,
+  resolveCurrentBinaryPath,
+  resolveLaunchAgentPlistPath,
+  type UninstallLaunchAgentOptions,
+  type UninstallLaunchAgentResult,
+  uninstallLaunchAgent,
+} from "./launchd";
+export {
   filterLanIpv4Addresses,
   getLocalHostName,
   isExcludedIpv4,

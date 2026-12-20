@@ -129,6 +129,7 @@ ael.Component("host_entry") {
     parent = ref.component("host")
     uses = [
         ael.Use(ref.component("host_http")) {purpose = "Exports HTTP app factory"},
+        ael.Use(ref.component("host_cli")) {purpose = "Exports playhost CLI runner and serve command"},
         ael.Use(ref.component("host_library")) {purpose = "Exports library registration and reconciliation"},
         ael.Use(ref.component("host_saves")) {purpose = "Exports host save-data service"},
         ael.Use(ref.component("host_access")) {purpose = "Exports PIN and loopback access guard"},
@@ -153,6 +154,7 @@ ael.Component("web") {
         ael.Forbid(ref.component("host_access")) {per = [ref.decision("web_fsd_architecture")]},
         ael.Forbid(ref.component("host_delivery")) {per = [ref.decision("web_fsd_architecture")]},
         ael.Forbid(ref.component("host_discovery")) {per = [ref.decision("web_fsd_architecture")]},
+        ael.Forbid(ref.component("host_cli")) {per = [ref.decision("web_fsd_architecture")]},
         ael.Forbid(ref.component("host_runtime")) {per = [ref.decision("web_fsd_architecture")]},
     ]
     satisfies = [ref.requirement("web_library_shell")]

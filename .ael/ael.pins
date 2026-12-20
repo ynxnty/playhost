@@ -24,6 +24,14 @@
         }
       }
     },
+    "invariant.embedded_assets_contained": {
+      "verifier_symbols": {
+        "packages::host::src::delivery::delivery.test::createdeliveryservice_r0001_3_r0006_3_r0012_3::serves_embedded_compat_and_web_assets_safely_without_disk_paths": {
+          "file": "packages/host/src/delivery/delivery.test.ts",
+          "body_hash": "16b1d27cfa5823020ae7656d33d74f1b0220920af9f1766eca9ec7183e4baa65"
+        }
+      }
+    },
     "invariant.game_id_storage_paths": {
       "verifier_symbols": {
         "packages::host::src::runtime::data-dir.test::game_id_storage_path_resolvers_r0001_2_r0008_1::rejects_folder_paths_traversal_sequences_and_malformed_game_ids": {
@@ -49,6 +57,26 @@
         "packages::host::src::http::app.test::host_http_access_control::exposes_loopback_only_game_patch_api_and_rejects_invalid_schema_r0006_2_r0006_4": {
           "file": "packages/host/src/http/app.test.ts",
           "body_hash": "62c8cbd3f4635da831e37c2b99187afcca5c22514978cfd82335b007fae00867"
+        }
+      }
+    },
+    "invariant.launchd_agent_plist_safe": {
+      "verifier_symbols": {
+        "packages::host::src::runtime::launchd.test::launchd_launchagent_runtime_helpers::escapes_xml_special_characters_and_validates_plist_options": {
+          "file": "packages/host/src/runtime/launchd.test.ts",
+          "body_hash": "ae65a57f9ea7ae9522ad112716a8caf0d3e52f647ea61391324366ef17401477"
+        },
+        "packages::host::src::runtime::launchd.test::launchd_launchagent_runtime_helpers::installs_inspects_status_and_uninstalls_plist_with_mocked_launchctl": {
+          "file": "packages/host/src/runtime/launchd.test.ts",
+          "body_hash": "de01ac1771d8fc97a4c11ed893cc672302a545877ca52f10e4444a16a60d3ebc"
+        },
+        "packages::host::src::runtime::launchd.test::launchd_launchagent_runtime_helpers::supports_no_load_on_non_macos_and_rejects_loading_on_non_macos": {
+          "file": "packages/host/src/runtime/launchd.test.ts",
+          "body_hash": "5182e26c33f729bcbd4cf609c38dc962405b0e87d40762a0c04598485d20373a"
+        },
+        "packages::host::src::runtime::launchd.test::launchd_launchagent_runtime_helpers::surfaces_launchctl_bootstrap_failures_cleanly_and_rolls_back_newly_written_plist": {
+          "file": "packages/host/src/runtime/launchd.test.ts",
+          "body_hash": "fa5b306ab6c2d3f2797db9dd57d7810cbe3d3edcaa02fd42cf8e03f1db61c433"
         }
       }
     },
