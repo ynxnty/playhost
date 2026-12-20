@@ -1,7 +1,7 @@
 import type { CompatRuntimeConfig } from "@playhost/contract";
 import {
-  buildSavesBaseUrl,
   buildSaveSlotUrl,
+  buildSavesBaseUrl,
   type CompatTargetGlobal,
   mvSavefileIdToSlot,
   registerDeferredPatch,
@@ -86,7 +86,9 @@ function patchMvStorageManager(
       JSON.stringify({ data: json }),
     );
     if (xhr.status < 200 || xhr.status >= 300) {
-      throw new Error(`Failed to save slot "${slot}" to host (HTTP ${xhr.status})`);
+      throw new Error(
+        `Failed to save slot "${slot}" to host (HTTP ${xhr.status})`,
+      );
     }
     if (knownSlots !== null) {
       knownSlots.add(slot);
@@ -178,14 +180,15 @@ export function applyMvStoragePatch(
   registerDeferredPatch(
     targetGlobal,
     () => {
-      const sm = targetGlobal.StorageManager as
-        | Record<string, unknown>
-        | undefined;
+      const sm = targetGlobal.StorageManager;
+      if (typeof sm !== "function") {
+        return false;
+      }
+      const smObj = sm as unknown as Record<string, unknown>;
       return (
-        typeof sm === "function" &&
-        typeof sm.save === "function" &&
-        typeof sm.load === "function" &&
-        typeof sm.webStorageKey === "function"
+        typeof smObj.save === "function" &&
+        typeof smObj.load === "function" &&
+        typeof smObj.webStorageKey === "function"
       );
     },
     () => patchMvStorageManager(config, targetGlobal),

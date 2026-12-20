@@ -72,12 +72,12 @@ describe("compat/storage MV bridge", () => {
       StorageManager: storageManager,
     };
 
-    applyStoragePatch(
-      { gameId: "mv_game_0001", engine: "mv" },
-      targetGlobal,
-    );
+    applyStoragePatch({ gameId: "mv_game_0001", engine: "mv" }, targetGlobal);
 
-    const sm = storageManager as Record<string, (...args: unknown[]) => unknown>;
+    const sm = storageManager as Record<
+      string,
+      (...args: unknown[]) => unknown
+    >;
     expect(sm.isLocalMode?.()).toBe(false);
 
     sm.save?.(1, '{"var1":42}');
@@ -123,12 +123,12 @@ describe("compat/storage MV bridge", () => {
       StorageManager: storageManager,
     };
 
-    applyStoragePatch(
-      { gameId: "mv_game_0001", engine: "mv" },
-      targetGlobal,
-    );
+    applyStoragePatch({ gameId: "mv_game_0001", engine: "mv" }, targetGlobal);
 
-    const sm = storageManager as Record<string, (...args: unknown[]) => unknown>;
+    const sm = storageManager as Record<
+      string,
+      (...args: unknown[]) => unknown
+    >;
     expect(() => sm.save?.(1, '{"a":1}')).toThrow();
     expect(() => sm.load?.(1)).toThrow();
   });
@@ -240,7 +240,10 @@ describe("compat/storage MZ bridge", () => {
 
     applyStoragePatch({ gameId: "mz_game_0001", engine: "mz" }, targetGlobal);
 
-    const sm = storageManager as Record<string, (...args: unknown[]) => unknown>;
+    const sm = storageManager as Record<
+      string,
+      (...args: unknown[]) => unknown
+    >;
     const lf = localforage as Record<string, (...args: unknown[]) => unknown>;
 
     expect(sm.isLocalMode?.()).toBe(false);

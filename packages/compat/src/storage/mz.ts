@@ -1,7 +1,7 @@
 import type { CompatRuntimeConfig } from "@playhost/contract";
 import {
-  buildSavesBaseUrl,
   buildSaveSlotUrl,
+  buildSavesBaseUrl,
   type CompatTargetGlobal,
   mzSaveNameToSlot,
   registerDeferredPatch,
@@ -184,13 +184,14 @@ export function applyMzStoragePatch(
   registerDeferredPatch(
     targetGlobal,
     () => {
-      const sm = targetGlobal.StorageManager as
-        | Record<string, unknown>
-        | undefined;
+      const sm = targetGlobal.StorageManager;
+      if (typeof sm !== "function") {
+        return false;
+      }
+      const smObj = sm as unknown as Record<string, unknown>;
       return (
-        typeof sm === "function" &&
-        typeof sm.saveZip === "function" &&
-        typeof sm.loadZip === "function"
+        typeof smObj.saveZip === "function" &&
+        typeof smObj.loadZip === "function"
       );
     },
     () => patchMzStorageManager(bridge, targetGlobal),

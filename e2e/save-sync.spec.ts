@@ -1,4 +1,4 @@
-import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -26,7 +26,7 @@ async function startTestHost(): Promise<{
   const tempDataDir = mkdtempSync(join(tmpdir(), "playhost-e2e-data-"));
   const bunBin = resolveBunBinary();
   const hostScript = resolve(process.cwd(), "e2e", "start-test-host.ts");
-  const child: ChildProcessWithoutNullStreams = spawn(bunBin, [hostScript], {
+  const child = spawn(bunBin, [hostScript], {
     env: {
       ...process.env,
       PLAYHOST_DATA_DIR: tempDataDir,
@@ -35,39 +35,45 @@ async function startTestHost(): Promise<{
     stdio: ["ignore", "pipe", "pipe"],
   });
 
-  const info = await new Promise<TestHostInfo>((resolvePromise, rejectPromise) => {
-    let stdout = "";
-    let stderr = "";
-    const timer = setTimeout(() => {
-      child.kill("SIGTERM");
-      rejectPromise(
-        new Error(`Timed out waiting for test host to start.\nstderr:\n${stderr}`),
-      );
-    }, 10_000);
+  const info = await new Promise<TestHostInfo>(
+    (resolvePromise, rejectPromise) => {
+      let stdout = "";
+      let stderr = "";
+      const timer = setTimeout(() => {
+        child.kill("SIGTERM");
+        rejectPromise(
+          new Error(
+            `Timed out waiting for test host to start.\nstderr:\n${stderr}`,
+          ),
+        );
+      }, 10_000);
 
-    child.stdout.on("data", (chunk: Buffer) => {
-      stdout += chunk.toString("utf8");
-      const newlineIdx = stdout.indexOf("\n");
-      if (newlineIdx !== -1) {
-        clearTimeout(timer);
-        const line = stdout.slice(0, newlineIdx).trim();
-        try {
-          resolvePromise(JSON.parse(line) as TestHostInfo);
-        } catch (err) {
-          rejectPromise(err);
+      child.stdout.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString("utf8");
+        const newlineIdx = stdout.indexOf("\n");
+        if (newlineIdx !== -1) {
+          clearTimeout(timer);
+          const line = stdout.slice(0, newlineIdx).trim();
+          try {
+            resolvePromise(JSON.parse(line) as TestHostInfo);
+          } catch (err) {
+            rejectPromise(err);
+          }
         }
-      }
-    });
-    child.stderr.on("data", (chunk: Buffer) => {
-      stderr += chunk.toString("utf8");
-    });
-    child.once("exit", (code) => {
-      clearTimeout(timer);
-      rejectPromise(
-        new Error(`Test host exited early (code ${code}).\nstderr:\n${stderr}`),
-      );
-    });
-  });
+      });
+      child.stderr.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString("utf8");
+      });
+      child.once("exit", (code) => {
+        clearTimeout(timer);
+        rejectPromise(
+          new Error(
+            `Test host exited early (code ${code}).\nstderr:\n${stderr}`,
+          ),
+        );
+      });
+    },
+  );
 
   const stop = async (): Promise<void> => {
     if (!child.killed && child.exitCode === null) {
@@ -91,7 +97,7 @@ async function startTestHost(): Promise<{
 async function waitForTitleScene(page: Page): Promise<void> {
   await page.waitForFunction(
     () => {
-      const w = window as unknown as {
+      const w = globalThis as unknown as {
         SceneManager?: { _scene?: { constructor?: { name?: string } } };
         Scene_Title?: unknown;
         DataManager?: { isDatabaseLoaded?: () => boolean };
@@ -99,7 +105,8 @@ async function waitForTitleScene(page: Page): Promise<void> {
       return Boolean(
         w.SceneManager?._scene &&
           w.Scene_Title &&
-          w.SceneManager._scene instanceof (w.Scene_Title as new () => object) &&
+          w.SceneManager._scene instanceof
+            (w.Scene_Title as new () => object) &&
           w.DataManager?.isDatabaseLoaded?.(),
       );
     },
@@ -110,10 +117,14 @@ async function waitForTitleScene(page: Page): Promise<void> {
 
 async function assertZeroBrowserStorage(page: Page): Promise<void> {
   const storage = await page.evaluate(async () => {
-    const localCount = window.localStorage.length;
+    const w = globalThis as unknown as {
+      localStorage: { length: number };
+      indexedDB?: { databases?: () => Promise<unknown[]> };
+    };
+    const localCount = w.localStorage.length;
     let idbCount = 0;
-    if (typeof window.indexedDB?.databases === "function") {
-      const dbs = await window.indexedDB.databases();
+    if (typeof w.indexedDB?.databases === "function") {
+      const dbs = await w.indexedDB.databases();
       idbCount = dbs.length;
     }
     return { localCount, idbCount };
@@ -150,13 +161,13 @@ test.describe("host save-data sync (R0003-1, R0003-3)", () => {
     await waitForTitleScene(pageA);
 
     const compatApplied = await pageA.evaluate(() => {
-      const w = window as unknown as Record<string, unknown>;
+      const w = globalThis as unknown as Record<string, unknown>;
       return w.__PLAYHOST_COMPAT_APPLIED__;
     });
     expect(compatApplied).toBeTruthy();
 
     const saveOk = await pageA.evaluate(() => {
-      const w = window as unknown as {
+      const w = globalThis as unknown as {
         DataManager: {
           setupNewGame: () => void;
           saveGame: (slot: number) => boolean;
@@ -189,7 +200,7 @@ test.describe("host save-data sync (R0003-1, R0003-3)", () => {
     await waitForTitleScene(pageB);
 
     const loaded = await pageB.evaluate(() => {
-      const w = window as unknown as {
+      const w = globalThis as unknown as {
         DataManager: {
           isAnySavefileExists: () => boolean;
           loadGame: (slot: number) => boolean;
@@ -226,7 +237,7 @@ test.describe("host save-data sync (R0003-1, R0003-3)", () => {
     await page.route("**/api/games/*/saves/*", (route) => route.abort());
 
     const saveOk = await page.evaluate(() => {
-      const w = window as unknown as {
+      const w = globalThis as unknown as {
         DataManager: {
           setupNewGame: () => void;
           saveGame: (slot: number) => boolean;
@@ -258,7 +269,7 @@ test.describe("host save-data sync (R0003-1, R0003-3)", () => {
     await waitForTitleScene(pageB);
 
     const okA = await pageA.evaluate(() => {
-      const w = window as unknown as {
+      const w = globalThis as unknown as {
         DataManager: {
           setupNewGame: () => void;
           saveGame: (slot: number) => boolean;
@@ -270,7 +281,7 @@ test.describe("host save-data sync (R0003-1, R0003-3)", () => {
       return w.DataManager.saveGame(1);
     });
     const okB = await pageB.evaluate(() => {
-      const w = window as unknown as {
+      const w = globalThis as unknown as {
         DataManager: {
           setupNewGame: () => void;
           saveGame: (slot: number) => boolean;
@@ -292,7 +303,7 @@ test.describe("host save-data sync (R0003-1, R0003-3)", () => {
     await waitForTitleScene(pageC);
 
     const value = await pageC.evaluate(() => {
-      const w = window as unknown as {
+      const w = globalThis as unknown as {
         DataManager: { loadGame: (slot: number) => boolean };
         $gameVariables: { value: (id: number) => number };
       };
