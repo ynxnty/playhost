@@ -62,7 +62,7 @@ export function watchDirectory(
   let timer: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
 
-  const watcher = watch(canonical, () => {
+  const watcher = watch(canonical, { recursive: true }, () => {
     if (closed) {
       return;
     }

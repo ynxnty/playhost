@@ -17,6 +17,7 @@ import {
   resolveGameSavesDir,
 } from "../runtime";
 import { createLibraryService } from "./store";
+import { startDropFolderWatcher } from "./watcher";
 
 const tempDirs: string[] = [];
 
@@ -207,5 +208,29 @@ describe("drop-folder scan, missing state, and fingerprint relink (R0004-4, R000
       reason: "matched_available_game",
       candidateGameIds: [game.id],
     });
+  });
+
+  test("startDropFolderWatcher auto-registers a game added after startup", async () => {
+    const dataDir = resolveDataDir({ overrideDir: makeTempDir("data") });
+    const dropFolder = makeTempDir("watch-drop");
+    const service = await createLibraryService({ dataDir });
+
+    const watcher = await startDropFolderWatcher({
+      dropFolder,
+      libraryService: service,
+      debounceMs: 25,
+    });
+
+    try {
+      expect(service.listGames()).toEqual([]);
+      createSampleGame(join(dropFolder, "watched-mv"), "mv", "Watched MV");
+      const deadline = Date.now() + 1500;
+      while (Date.now() < deadline && service.listGames().length === 0) {
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      expect(service.listGames().map((g) => g.title)).toEqual(["Watched MV"]);
+    } finally {
+      watcher.close();
+    }
   });
 });

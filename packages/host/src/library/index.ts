@@ -19,3 +19,7 @@ export {
   type LibraryService,
   toPublicGameSummary,
 } from "./store";
+export {
+  type DropFolderWatcherHandle,
+  startDropFolderWatcher,
+} from "./watcher";
