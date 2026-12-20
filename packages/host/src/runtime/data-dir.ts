@@ -71,7 +71,7 @@ export function resolveDataDir(options?: {
     if (trimmed.length === 0) {
       throw new Error("overrideDir must not be empty");
     }
-    return resolve(expandHomePath(trimmed, options.homeDir));
+    return resolve(expandHomePath(trimmed, options?.homeDir));
   }
   const envMap = options?.env ?? process.env;
   const rawEnv = envMap[PLAYHOST_DATA_DIR_ENV];
@@ -80,7 +80,7 @@ export function resolveDataDir(options?: {
     if (trimmed.length === 0) {
       throw new Error(`${PLAYHOST_DATA_DIR_ENV} must not be empty`);
     }
-    return resolve(expandHomePath(trimmed, options.homeDir));
+    return resolve(expandHomePath(trimmed, options?.homeDir));
   }
   return resolveProductionDataDir({
     platform: options?.platform,
