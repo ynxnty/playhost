@@ -11,9 +11,9 @@ rule:
         - has:
             field: source
             kind: string
-            regex: "^['\"](@playhost/host([/'\"]|$)|\\.\\.?/.*host([/'\"]|$)|packages/host([/'\"]|$))"
+            regex: "^['\"](@playhost/host([/'\"]|$)|(\\.\\./)+host([/'\"]|$)|packages/host([/'\"]|$))"
         - not:
-            regex: "^import\\s+type\\b"
+            regex: "^import\\s+type\\s+(?:\\{|\\*|[A-Za-z_$][\\w$]*\\s*(?:,|from\\b))"
         - not:
             all:
               - has:
@@ -30,6 +30,14 @@ rule:
                       stopBy: end
                       not:
                         regex: "^type\\s+"
+    - all:
+        - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: "^['\"](@playhost/host([/'\"]|$)|(\\.\\./)+host([/'\"]|$)|packages/host([/'\"]|$))"
+        - not:
+            regex: "^export\\s+type\\b"
     - kind: call_expression
       all:
         - any:
@@ -40,11 +48,17 @@ rule:
                 field: function
                 kind: identifier
                 regex: "^require$"
+            - has:
+                field: function
+                kind: member_expression
+                regex: "^import\\.meta\\.require$"
         - has:
             field: arguments
             has:
-              kind: string
-              regex: "^['\"](@playhost/host([/'\"]|$)|\\.\\.?/.*host([/'\"]|$)|packages/host([/'\"]|$))"
+              any:
+                - kind: string
+                - kind: template_string
+              regex: "^['\"`](@playhost/host([/'\"`]|$)|(\\.\\./)+host([/'\"`]|$)|packages/host([/'\"`]|$))"
 ---
 id: R0014-2-web-host-import-type-only-tsx
 language: Tsx
@@ -59,9 +73,9 @@ rule:
         - has:
             field: source
             kind: string
-            regex: "^['\"](@playhost/host([/'\"]|$)|\\.\\.?/.*host([/'\"]|$)|packages/host([/'\"]|$))"
+            regex: "^['\"](@playhost/host([/'\"]|$)|(\\.\\./)+host([/'\"]|$)|packages/host([/'\"]|$))"
         - not:
-            regex: "^import\\s+type\\b"
+            regex: "^import\\s+type\\s+(?:\\{|\\*|[A-Za-z_$][\\w$]*\\s*(?:,|from\\b))"
         - not:
             all:
               - has:
@@ -78,6 +92,14 @@ rule:
                       stopBy: end
                       not:
                         regex: "^type\\s+"
+    - all:
+        - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: "^['\"](@playhost/host([/'\"]|$)|(\\.\\./)+host([/'\"]|$)|packages/host([/'\"]|$))"
+        - not:
+            regex: "^export\\s+type\\b"
     - kind: call_expression
       all:
         - any:
@@ -88,8 +110,14 @@ rule:
                 field: function
                 kind: identifier
                 regex: "^require$"
+            - has:
+                field: function
+                kind: member_expression
+                regex: "^import\\.meta\\.require$"
         - has:
             field: arguments
             has:
-              kind: string
-              regex: "^['\"](@playhost/host([/'\"]|$)|\\.\\.?/.*host([/'\"]|$)|packages/host([/'\"]|$))"
+              any:
+                - kind: string
+                - kind: template_string
+              regex: "^['\"`](@playhost/host([/'\"`]|$)|(\\.\\./)+host([/'\"`]|$)|packages/host([/'\"`]|$))"
