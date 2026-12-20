@@ -75,6 +75,14 @@ ael.Component("compat_nwjs") {
         ael.Forbid(ref.component("compat_overlay")) {per = [ref.decision("compat_concern_isolation")]},
         ael.Forbid(ref.component("compat_bootstrap")) {per = [ref.decision("compat_concern_isolation")]},
     ]
+    preserves = [ref.invariant("nwjs_readonly_virtual_fs")]
+}
+
+ael.Component("compat_nwjs_shared") {
+    title = "Compat NW.js shared helpers"
+    statement = "Provides pure-JS POSIX path helpers, read-only HTTP virtual fs, and harmless NW.js/process globals."
+    parent = ref.component("compat_nwjs")
+    uses = [ael.Use(ref.component("contract")) {purpose = "Uses CompatRuntimeConfig type"}]
 }
 
 ael.Component("compat_nwjs_entry") {
@@ -83,6 +91,7 @@ ael.Component("compat_nwjs_entry") {
     parent = ref.component("compat_nwjs")
     uses = [
         ael.Use(ref.component("contract")) {purpose = "Uses CompatRuntimeConfig type"},
+        ael.Use(ref.component("compat_nwjs_shared")) {purpose = "Uses NwjsTargetGlobal type"},
         ael.Use(ref.component("compat_nwjs_mv")) {purpose = "Applies MV NW.js compatibility patch"},
         ael.Use(ref.component("compat_nwjs_mz")) {purpose = "Applies MZ NW.js compatibility patch"},
     ]
@@ -92,7 +101,10 @@ ael.Component("compat_nwjs_mv") {
     title = "MV NW.js patch"
     statement = "Holds MV-specific Node and NW.js compatibility patches."
     parent = ref.component("compat_nwjs")
-    uses = [ael.Use(ref.component("contract")) {purpose = "Uses CompatRuntimeConfig type"}]
+    uses = [
+        ael.Use(ref.component("contract")) {purpose = "Uses CompatRuntimeConfig type"},
+        ael.Use(ref.component("compat_nwjs_shared")) {purpose = "Uses path, virtual fs, and NW.js/process replacements"},
+    ]
     forbids = [ael.Forbid(ref.component("compat_nwjs_mz")) {per = [ref.decision("compat_concern_isolation")]}]
 }
 
@@ -100,7 +112,10 @@ ael.Component("compat_nwjs_mz") {
     title = "MZ NW.js patch"
     statement = "Holds MZ-specific Node and NW.js compatibility patches."
     parent = ref.component("compat_nwjs")
-    uses = [ael.Use(ref.component("contract")) {purpose = "Uses CompatRuntimeConfig type"}]
+    uses = [
+        ael.Use(ref.component("contract")) {purpose = "Uses CompatRuntimeConfig type"},
+        ael.Use(ref.component("compat_nwjs_shared")) {purpose = "Uses path, virtual fs, and NW.js/process replacements"},
+    ]
     forbids = [ael.Forbid(ref.component("compat_nwjs_mv")) {per = [ref.decision("compat_concern_isolation")]}]
 }
 
@@ -122,6 +137,13 @@ impl.Bind(ref.component("compat_storage_api")) {owns = [impl.glob("packages/comp
 impl.Bind(ref.component("compat_storage_mv")) {owns = [impl.glob("packages/compat/src/storage/mv.ts")]}
 impl.Bind(ref.component("compat_storage_mz")) {owns = [impl.glob("packages/compat/src/storage/mz.ts")]}
 impl.Bind(ref.component("compat_nwjs_entry")) {owns = [impl.glob("packages/compat/src/nwjs/index.ts")]}
+impl.Bind(ref.component("compat_nwjs_shared")) {
+    owns = [
+        impl.glob("packages/compat/src/nwjs/posix-path.ts"),
+        impl.glob("packages/compat/src/nwjs/vfs.ts"),
+        impl.glob("packages/compat/src/nwjs/stubs.ts"),
+    ]
+}
 impl.Bind(ref.component("compat_nwjs_mv")) {owns = [impl.glob("packages/compat/src/nwjs/mv.ts")]}
 impl.Bind(ref.component("compat_nwjs_mz")) {owns = [impl.glob("packages/compat/src/nwjs/mz.ts")]}
 impl.Bind(ref.component("compat_overlay")) {owns = [impl.glob("packages/compat/src/overlay/**")]}
@@ -140,6 +162,18 @@ ael.Invariant("no_browser_save_fallback") {
     scope = [ref.component("compat_storage"), ref.component("compat_storage_mv"), ref.component("compat_storage_mz")]
 }
 
+ael.Invariant("nwjs_readonly_virtual_fs") {
+    title = "Read-only virtual fs for NW.js"
+    statement = "The virtual fs reads only under /game via HTTP and keeps writes in ephemeral memory with zero host or browser writes."
+    category = "safety"
+    scope = [
+        ref.component("compat_nwjs"),
+        ref.component("compat_nwjs_shared"),
+        ref.component("compat_nwjs_mv"),
+        ref.component("compat_nwjs_mz"),
+    ]
+}
+
 impl.Bind(ref.invariant("compat_fixed_order_no_detect")) {
     verified_by = [
         impl.symbol("bootstrapcompat_r0015_1_r0015_2_r0015_3::applies_nwjs_storage_overlay_in_fixed_order_for_mv_and_mz", file="packages/compat/src/bootstrap/bootstrap.test.ts"),
@@ -153,5 +187,12 @@ impl.Bind(ref.invariant("no_browser_save_fallback")) {
         impl.symbol("compat_storage_mv_bridge::ignores_browser_built_in_storagemanager_until_mv_storagemanager_loads", file="packages/compat/src/storage/storage.test.ts"),
         impl.symbol("compat_storage_mz_bridge::redirects_storagemanager_and_localforage_to_fetch_and_rejects_on_failure", file="packages/compat/src/storage/storage.test.ts"),
         impl.symbol("compat_storage_mz_bridge::ignores_browser_built_in_storagemanager_until_mz_storagemanager_loads", file="packages/compat/src/storage/storage.test.ts"),
+    ]
+}
+
+impl.Bind(ref.invariant("nwjs_readonly_virtual_fs")) {
+    verified_by = [
+        impl.symbol("compat_nwjs_mv_replacements::provides_process_nw_gui_path_os_and_read_only_http_virtual_fs", file="packages/compat/src/nwjs/nwjs.test.ts"),
+        impl.symbol("compat_nwjs_mz_replacements::exposes_nw_process_fs_promises_and_fs_promises_backed_by_fetch", file="packages/compat/src/nwjs/nwjs.test.ts"),
     ]
 }
