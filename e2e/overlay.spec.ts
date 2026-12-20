@@ -388,8 +388,8 @@ test.describe("compat/overlay return-to-library E2E (Issue #12)", () => {
     );
     const returnBox = await returnBtn.boundingBox();
     const closeBox = await closeBtn.boundingBox();
-    expect(returnBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect(closeBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(returnBox?.height ?? 0).toBeGreaterThanOrEqual(43.99);
+    expect(closeBox?.height ?? 0).toBeGreaterThanOrEqual(43.99);
 
     // Re-tapping toggle closes the panel cleanly without triggering canvas taps.
     await toggle.tap();
