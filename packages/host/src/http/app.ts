@@ -35,6 +35,7 @@ import {
 function toAssetResponse(asset: DeliveredAsset): Response {
   const headers: Record<string, string> = {
     "Content-Type": asset.contentType,
+    "Content-Length": String(asset.body.byteLength),
   };
   if (asset.cacheControl) {
     headers["Cache-Control"] = asset.cacheControl;
