@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 export interface CheckResult {
   errors: string[];
@@ -91,22 +91,75 @@ function hasPushToMain(onSection: string): boolean {
   return false;
 }
 
-function findJobBlockRunningAel(jobsSection: string): string | null {
-  const lines = jobsSection.split(/\r?\n/);
+function findJobNames(jobsSection: string): string[] {
   const jobNames: string[] = [];
-  for (const line of lines) {
+  for (const line of jobsSection.split(/\r?\n/)) {
     const match = line.match(/^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/);
     if (match?.[1]) {
       jobNames.push(match[1]);
     }
   }
-  for (const name of jobNames) {
+  return jobNames;
+}
+
+function findJobBlockRunningAel(jobsSection: string): string | null {
+  for (const name of findJobNames(jobsSection)) {
     const body = extractIndentedSubBlock(jobsSection, 2, name);
     if (body && /(?:^|\s)run:\s*(?:\.\/)?AEL\.sh(?:\s|$)/m.test(body)) {
       return body;
     }
   }
   return null;
+}
+
+function isAllowedPlaywrightRunCommand(command: string): boolean {
+  const lower = command.toLowerCase();
+  return (
+    lower.includes("playwright") ||
+    /(?:^|\s)(?:\.\/)?AEL\.sh(?:\s|$)/i.test(command)
+  );
+}
+
+function checkNodeUsageInWorkflow(content: string, label: string): string[] {
+  const errors: string[] = [];
+  const jobsSection = extractTopLevelSection(content, "jobs");
+  const nodeRunPattern = /(?:^|[\s;&|])(node|npm|npx|yarn|pnpm)(?:\s|$)/;
+
+  for (const jobName of findJobNames(jobsSection)) {
+    const body = extractIndentedSubBlock(jobsSection, 2, jobName);
+    if (!body) continue;
+
+    const lines = body.split(/\r?\n/);
+    let jobUsesSetupNode = false;
+    let jobRunsPlaywright = false;
+
+    for (const rawLine of lines) {
+      const line = stripComment(rawLine);
+      if (line.includes("actions/setup-node")) {
+        jobUsesSetupNode = true;
+      }
+      const runMatch = line.match(/^(?:-\s*)?run:\s*(.+)$/);
+      if (!runMatch?.[1]) continue;
+      const command = runMatch[1].trim();
+      if (isAllowedPlaywrightRunCommand(command)) {
+        jobRunsPlaywright = true;
+        continue;
+      }
+      if (nodeRunPattern.test(command)) {
+        errors.push(
+          `[R0012-4] ${label} job "${jobName}" invokes Node tooling outside Playwright: ${command}`,
+        );
+      }
+    }
+
+    if (jobUsesSetupNode && !jobRunsPlaywright) {
+      errors.push(
+        `[R0012-4] ${label} job "${jobName}" uses actions/setup-node without running Playwright E2E`,
+      );
+    }
+  }
+
+  return errors;
 }
 
 export function checkCiWorkflow(options: {
@@ -150,10 +203,19 @@ export function checkCiWorkflow(options: {
     }
   }
 
+  const workflowsDir = dirname(workflowPath);
+  const workflowFiles = readdirSync(workflowsDir)
+    .filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"))
+    .sort();
+  for (const file of workflowFiles) {
+    const fileContent = readFileSync(join(workflowsDir, file), "utf8");
+    errors.push(...checkNodeUsageInWorkflow(fileContent, file));
+  }
+
   return {
     errors,
     warnings: [],
-    summary: `CI workflow check: verified ${workflowPath} (R0009-2)`,
+    summary: `CI workflow check: verified ${workflowPath} (R0009-2, R0012-4)`,
   };
 }
 

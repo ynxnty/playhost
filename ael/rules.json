@@ -25,23 +25,23 @@
     "description": "MV/MZ 固有ファイル名の参照はエンジン判定と互換パッチのみ"
   },
   "R0003-1": {
-    "status": "planned",
-    "issue": 6,
+    "status": "enforced",
+    "check": "e2e:save-sync-no-browser-storage",
     "description": "互換パッチ適用後に localStorage / indexedDB へセーブしない（E2E）"
   },
   "R0003-2": {
-    "status": "planned",
-    "issue": 6,
+    "status": "enforced",
+    "check": "ast-grep+unit:R0003-2",
     "description": "セーブデータ保存先への読み書きは saves モジュールのみ"
   },
   "R0003-3": {
-    "status": "planned",
-    "issue": 6,
+    "status": "enforced",
+    "check": "ast-grep+e2e:R0003-3",
     "description": "セーブデータ書き込み経路にロックや排他制御を持ち込まない"
   },
   "R0003-4": {
-    "status": "planned",
-    "issue": 6,
+    "status": "enforced",
+    "check": "ast-grep+unit:R0003-4",
     "description": "明示的操作を除きセーブデータを削除する経路が存在しない"
   },
   "R0004-1": {
@@ -130,13 +130,13 @@
     "description": "CI が PR と main への push で AEL.sh を実行する"
   },
   "R0009-3": {
-    "status": "planned",
-    "issue": 6,
+    "status": "enforced",
+    "check": "fixtures:no-real-game-or-mz",
     "description": "テスト用ゲーム以外のゲームデータと rmmz_*.js をリポジトリに含めない"
   },
   "R0009-4": {
-    "status": "planned",
-    "issue": 6,
+    "status": "enforced",
+    "check": "fixtures:deterministic-assets",
     "description": "テスト用ゲームの素材は生成スクリプトの結果と一致する"
   },
   "R0010-1": {
@@ -180,8 +180,8 @@
     "description": "ホストは互換パッチのコードを実行時に import しない"
   },
   "R0012-4": {
-    "status": "planned",
-    "issue": 6,
+    "status": "enforced",
+    "check": "ci-node-playwright-only",
     "description": "Node で実行してよいのは Playwright E2E のみ（CI 検査）"
   },
   "R0013-1": {

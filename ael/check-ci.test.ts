@@ -141,4 +141,51 @@ jobs:
     expect(quotedResult.errors.some((e) => e.includes("main"))).toBe(false);
     expect(quotedResult.errors.some((e) => e.includes("|| true"))).toBe(true);
   });
+
+  test("allows Node only for Playwright E2E steps and rejects other Node usage (R0012-4)", () => {
+    const validPlaywright = createWorkflow(`name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  ael:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node ./node_modules/@playwright/test/cli.js install --with-deps chromium
+      - run: ./AEL.sh
+`);
+    expect(checkCiWorkflow({ workflowPath: validPlaywright }).errors).toEqual(
+      [],
+    );
+
+    const forbiddenNode = createWorkflow(`name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  ael:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./AEL.sh
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+      - run: node script.js
+      - run: npm test
+      - run: npx tsc
+`);
+    const badResult = checkCiWorkflow({ workflowPath: forbiddenNode });
+    expect(badResult.errors.some((e) => e.includes("node script.js"))).toBe(
+      true,
+    );
+    expect(badResult.errors.some((e) => e.includes("npm test"))).toBe(true);
+    expect(badResult.errors.some((e) => e.includes("npx tsc"))).toBe(true);
+    expect(badResult.errors.some((e) => e.includes("setup-node"))).toBe(true);
+  });
 });

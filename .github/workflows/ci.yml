@@ -12,7 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: bun install --frozen-lockfile
+      - run: node ./node_modules/@playwright/test/cli.js install --with-deps chromium
       - run: bun run build:compat
       - run: ./AEL.sh
 
@@ -25,4 +29,4 @@ jobs:
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run build:compat
-      - run: bun test
+      - run: bun run test
