@@ -339,6 +339,6 @@ describe("GamePatchStore and application (R0006-2, R0006-3, R0006-4)", () => {
     const html = new TextDecoder().decode(
       (await delivery.serveGameAsset(game.id, "index.html"))?.body,
     );
-    expect(html).toContain('"<\\/SCRIPT>"');
+    expect(html).toContain('"<\\/script>"');
   });
 });
