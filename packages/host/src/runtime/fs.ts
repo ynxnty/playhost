@@ -23,6 +23,14 @@ export function isDirectory(targetPath: string): boolean {
   }
 }
 
+export function isFile(targetPath: string): boolean {
+  try {
+    return statSync(targetPath).isFile();
+  } catch {
+    return false;
+  }
+}
+
 export function resolveCanonicalPath(targetPath: string): string {
   const expanded = resolve(expandHomePath(targetPath));
   if (existsSync(expanded)) {

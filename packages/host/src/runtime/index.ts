@@ -12,6 +12,7 @@ export {
 export {
   ensureDir,
   isDirectory,
+  isFile,
   pathExists,
   readJsonFile,
   readTextFile,

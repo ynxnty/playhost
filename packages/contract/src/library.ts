@@ -29,6 +29,16 @@ export const RegisteredGameSchema = z.object({
 });
 export type RegisteredGame = z.infer<typeof RegisteredGameSchema>;
 
+export const PublicGameSummarySchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  engine: GameEngineSchema,
+  status: GameStatusSchema,
+  registeredAt: z.string(),
+  lastPlayedAt: z.string().nullable(),
+});
+export type PublicGameSummary = z.infer<typeof PublicGameSummarySchema>;
+
 export const RegisterGameRequestSchema = z.object({
   folderPath: z.string().trim().min(1),
 });
@@ -44,11 +54,21 @@ export const LibraryListResponseSchema = z.object({
 });
 export type LibraryListResponse = z.infer<typeof LibraryListResponseSchema>;
 
+export const PublicLibraryListResponseSchema = z.object({
+  games: z.array(PublicGameSummarySchema),
+});
+export type PublicLibraryListResponse = z.infer<
+  typeof PublicLibraryListResponseSchema
+>;
+
 export const LibraryErrorCodeSchema = z.enum([
   "invalid_path",
+  "invalid_content_type",
+  "data_dir_overlap",
   "unsupported_engine",
   "invalid_system_json",
   "already_registered",
+  "not_configured",
 ]);
 export type LibraryErrorCode = z.infer<typeof LibraryErrorCodeSchema>;
 
