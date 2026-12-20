@@ -20,7 +20,9 @@ LAN 内の複数の端末（ホストの Mac、iPad、スマホ）から同じ�
 ## 結果
 
 - MV の `StorageManager`、MZ の `StorageManager`（`localforage` を使う）の両方に対して、共通パッチを用意する必要がある。
-- セーブとロードは非同期の通信になる。MV のセーブ処理は同期処理を前提にしている部分があるので、それに合わせた実装が必要になる（詳しい設計は未決定）。
+- セーブとロードは非同期の通信になる。MV のセーブ処理は同期処理を前提にしている部分があるため、エンジンごとに以下の方針でホストのセーブ API（`/api/games/:gameId/saves`）へ橋渡しする。
+  - **MV（`compat/src/storage/mv.ts`）**：`StorageManager`、`DataManager`、`ConfigManager`、および多くの MV プラグインが同期処理を前提とするため、ホストへの読み書きに同期 `XMLHttpRequest`（`async: false`）を使う。LAN 内では数ミリ秒で完了する前提とし、通信失敗や非 2xx 応答時は即座に例外を投げて `DataManager.saveGame` を失敗させる（`localStorage` へフォールバックしない）。`StorageManager.load(0)`（グローバル情報読込）時に `GET /api/games/:gameId/saves` で枠一覧キャッシュを更新し、`exists(1..N)` の連続確認による不要な通信を避ける。ホスト側の書き込みは一時ファイル経由のアトミックなリネームで行うため、MV 内部の `backup` / `cleanBackup` / `restoreBackup` / `remove` はホスト上のセーブデータを削除しない（`R0003-4`）。
+  - **MZ（`compat/src/storage/mz.ts`）**：MZ の `StorageManager` は Promise ベース（`saveZip`、`loadZip`、`saveToForage`、`loadFromForage`、`updateForageKeys`、`forageExists`）であるため、`fetch` で同じセーブ API を呼び出し、併せて `localforage` を差し替えて IndexedDB や localStorage に書き込ませない。
 - ホストに接続できないときはセーブに失敗する。黙って端末に保存して逃げることはしない。
 - セーブデータはゲームフォルダの外、ホストのデータディレクトリに置く（[0001](0001-launcher-not-converter.md)）。
 - バックアップはホスト側のファイルをコピーすれば済む。
