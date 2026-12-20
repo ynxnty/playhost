@@ -14,13 +14,13 @@ rule:
         - has:
             field: source
             kind: string
-            regex: "^['\"](node:)?fs(/promises)?['\"]$"
+            regex: '^[''"](node:)?fs(/promises)?[''"]$'
     - all:
         - kind: export_statement
         - has:
             field: source
             kind: string
-            regex: "^['\"](node:)?fs(/promises)?['\"]$"
+            regex: '^[''"](node:)?fs(/promises)?[''"]$'
     - kind: call_expression
       all:
         - any:
@@ -41,4 +41,4 @@ rule:
               any:
                 - kind: string
                 - kind: template_string
-              regex: "^['\"`](node:)?fs(/promises)?['\"`]$"
+              regex: '^[''"`](node:)?fs(/promises)?[''"`]$'

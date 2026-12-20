@@ -19,13 +19,13 @@ rule:
         - has:
             field: source
             kind: string
-            regex: "^['\"]bun:"
+            regex: '^[''"]bun:'
     - all:
         - kind: export_statement
         - has:
             field: source
             kind: string
-            regex: "^['\"]bun:"
+            regex: '^[''"]bun:'
     - kind: call_expression
       all:
         - any:
@@ -46,7 +46,7 @@ rule:
               any:
                 - kind: string
                 - kind: template_string
-              regex: "^['\"`]bun:"
+              regex: '^[''"`]bun:'
 ---
 id: R0012-1-bun-apis-in-runtime-only-tsx
 language: Tsx
@@ -68,13 +68,13 @@ rule:
         - has:
             field: source
             kind: string
-            regex: "^['\"]bun:"
+            regex: '^[''"]bun:'
     - all:
         - kind: export_statement
         - has:
             field: source
             kind: string
-            regex: "^['\"]bun:"
+            regex: '^[''"]bun:'
     - kind: call_expression
       all:
         - any:
@@ -95,4 +95,4 @@ rule:
               any:
                 - kind: string
                 - kind: template_string
-              regex: "^['\"`]bun:"
+              regex: '^[''"`]bun:'
