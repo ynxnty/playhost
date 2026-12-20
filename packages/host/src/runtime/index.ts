@@ -8,8 +8,10 @@ export {
   resolveGamePatchDir,
   resolveGameSavesDir,
   resolveLibraryFilePath,
+  WINDOWS_LOCAL_APPDATA_ENV,
 } from "./data-dir";
 export {
+  appendTextFile,
   ensureDir,
   getFileMtimeIso,
   isDirectory,

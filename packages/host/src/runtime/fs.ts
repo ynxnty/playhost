@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  appendFileSync,
   chmodSync,
   existsSync,
   mkdirSync,
@@ -289,4 +290,9 @@ export async function writeJsonFile(
   options?: { mode?: number },
 ): Promise<void> {
   await writeTextFile(filePath, `${JSON.stringify(value, null, 2)}\n`, options);
+}
+
+export function appendTextFile(filePath: string, content: string): void {
+  ensureDir(dirname(filePath));
+  appendFileSync(filePath, content, "utf8");
 }

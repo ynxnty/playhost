@@ -11,6 +11,7 @@ import {
   resolveGamePatchDir,
   resolveGameSavesDir,
   resolveLibraryFilePath,
+  WINDOWS_LOCAL_APPDATA_ENV,
 } from "./data-dir";
 
 const tempDirs: string[] = [];
@@ -80,6 +81,36 @@ describe("resolveDataDir", () => {
     expect(() =>
       resolveDataDir({ env: { [PLAYHOST_DATA_DIR_ENV]: "" } }),
     ).toThrow();
+  });
+
+  test("resolves Windows LOCALAPPDATA and AppData/Local fallback when platform is win32", () => {
+    expect(
+      resolveDataDir({
+        platform: "win32",
+        env: { [WINDOWS_LOCAL_APPDATA_ENV]: "C:\\Users\\Alice\\AppData\\Local" },
+        homeDir: "C:\\Users\\Alice",
+      }),
+    ).toBe("C:\\Users\\Alice\\AppData\\Local\\PlayHost");
+
+    expect(
+      resolveDataDir({
+        platform: "win32",
+        env: {},
+        homeDir: "C:\\Users\\Alice",
+      }),
+    ).toBe("C:\\Users\\Alice\\AppData\\Local\\PlayHost");
+
+    // Explicit PLAYHOST_DATA_DIR overrides LOCALAPPDATA on Windows too.
+    const dir = makeTempDir();
+    expect(
+      resolveDataDir({
+        platform: "win32",
+        env: {
+          [PLAYHOST_DATA_DIR_ENV]: dir,
+          [WINDOWS_LOCAL_APPDATA_ENV]: "C:\\Users\\Alice\\AppData\\Local",
+        },
+      }),
+    ).toBe(resolve(dir));
   });
 });
 
