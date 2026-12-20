@@ -55,6 +55,24 @@ impl.Bind(ref.component("ext_node_core")) {
         "buffer",
         "node:zlib",
         "zlib",
+        "node:process",
+        "process",
+        "node:events",
+        "events",
+        "node:assert",
+        "assert",
+        "node:timers",
+        "timers",
+        "node:dns",
+        "dns",
+        "node:tls",
+        "tls",
+        "node:http2",
+        "http2",
+        "node:dgram",
+        "dgram",
+        "node:worker_threads",
+        "worker_threads",
     ]
 }
 
@@ -95,6 +113,10 @@ ael.Component("host_entry") {
         ael.Use(ref.component("host_access")) {purpose = "Exports PIN and loopback access guard"},
         ael.Use(ref.component("host_delivery")) {purpose = "Exports read-only delivery and script injection"},
         ael.Use(ref.component("host_runtime")) {purpose = "Exports data-dir, fs, settings, and server helpers"},
+    ]
+    forbids = [
+        ael.Forbid(ref.component("ext_node_fs")) {per = [ref.decision("host_layering")]},
+        ael.Forbid(ref.component("ext_bun_runtime")) {per = [ref.decision("bun_hono_runtime")]},
     ]
 }
 

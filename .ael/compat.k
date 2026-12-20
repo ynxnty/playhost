@@ -68,7 +68,7 @@ ael.Component("compat_storage_mz") {
 
 ael.Component("compat_nwjs") {
     title = "Compat NW.js concern"
-    statement = "Provides browser shims for Node and NW.js globals across MV and MZ games."
+    statement = "Provides browser compatibility patches for Node and NW.js globals across MV and MZ games."
     parent = ref.component("compat")
     forbids = [
         ael.Forbid(ref.component("compat_storage")) {per = [ref.decision("compat_concern_isolation")]},
@@ -83,14 +83,14 @@ ael.Component("compat_nwjs_entry") {
     parent = ref.component("compat_nwjs")
     uses = [
         ael.Use(ref.component("contract")) {purpose = "Uses CompatRuntimeConfig type"},
-        ael.Use(ref.component("compat_nwjs_mv")) {purpose = "Applies MV NW.js shim"},
-        ael.Use(ref.component("compat_nwjs_mz")) {purpose = "Applies MZ NW.js shim"},
+        ael.Use(ref.component("compat_nwjs_mv")) {purpose = "Applies MV NW.js compatibility patch"},
+        ael.Use(ref.component("compat_nwjs_mz")) {purpose = "Applies MZ NW.js compatibility patch"},
     ]
 }
 
 ael.Component("compat_nwjs_mv") {
     title = "MV NW.js patch"
-    statement = "Holds MV-specific Node and NW.js compatibility shims."
+    statement = "Holds MV-specific Node and NW.js compatibility patches."
     parent = ref.component("compat_nwjs")
     uses = [ael.Use(ref.component("contract")) {purpose = "Uses CompatRuntimeConfig type"}]
     forbids = [ael.Forbid(ref.component("compat_nwjs_mz")) {per = [ref.decision("compat_concern_isolation")]}]
@@ -98,7 +98,7 @@ ael.Component("compat_nwjs_mv") {
 
 ael.Component("compat_nwjs_mz") {
     title = "MZ NW.js patch"
-    statement = "Holds MZ-specific Node and NW.js compatibility shims."
+    statement = "Holds MZ-specific Node and NW.js compatibility patches."
     parent = ref.component("compat_nwjs")
     uses = [ael.Use(ref.component("contract")) {purpose = "Uses CompatRuntimeConfig type"}]
     forbids = [ael.Forbid(ref.component("compat_nwjs_mv")) {per = [ref.decision("compat_concern_isolation")]}]

@@ -57,7 +57,7 @@ ael.Decision("lan_pin_auth") {
 ael.Decision("two_layer_compat_patch") {
     title = "Two-layer compatibility patch"
     statement = "Delivery always injects the generic Common Patch before any game-specific patch scripts."
-    rationale = "Keeping generic fixes separate from per-game overrides prevents game literals from leaking into compat."
+    rationale = "Keeping generic fixes separate from game-specific patches prevents game literals from leaking into compat."
     governs = [ref.component("host_delivery"), ref.component("compat_bootstrap")]
     rejected_alternatives = {
         single_branching_patch = "Turns the shared bundle into fragile game-specific conditionals.",
@@ -112,7 +112,7 @@ ael.Decision("monorepo_boundaries") {
     rationale = "Explicit package boundaries prevent browser bundles from pulling server or Zod code unintentionally."
     governs = [ref.component("contract"), ref.component("host"), ref.component("web"), ref.component("compat")]
     rejected_alternatives = {
-        single_package = "Blurs server, browser patch, and UI runtime dependencies.",
+        single_package = "Blurs host, browser patch, and UI runtime dependencies.",
     }
 }
 

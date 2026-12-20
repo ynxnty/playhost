@@ -49,6 +49,7 @@ ael.Component("host_library") {
     ]
     forbids = [
         ael.Forbid(ref.component("host_http")) {per = [ref.decision("host_layering")]},
+        ael.Forbid(ref.component("host_delivery")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("ext_node_fs")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("ext_bun_runtime")) {per = [ref.decision("bun_hono_runtime")]},
     ]
