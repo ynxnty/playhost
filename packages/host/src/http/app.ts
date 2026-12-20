@@ -271,6 +271,7 @@ export function createHostApp(options: {
           c.req.param("slot"),
         );
         if (!record) {
+          c.header("Cache-Control", "no-store");
           return c.json({ error: "save_not_found" as const }, 404);
         }
         c.header("Cache-Control", "no-store");
@@ -288,6 +289,10 @@ export function createHostApp(options: {
     .put("/api/games/:gameId/saves/:slot", async (c) => {
       if (!savesService) {
         return c.json({ error: "not_configured" as const }, 503);
+      }
+      const contentType = c.req.header("content-type") ?? "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        return c.json({ error: "invalid_content_type" as const }, 415);
       }
       const body = await c.req.json().catch(() => null);
       const parsed = SaveDataPayloadSchema.safeParse(body);

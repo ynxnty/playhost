@@ -628,5 +628,73 @@ describe("host HTTP access control", () => {
         )
       ).status,
     ).toBe(404);
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/saves`,
+          { method: "DELETE" },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/saves/file1`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "text/plain" },
+            body: "not-json",
+          },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(415);
+    expect(
+      (
+        await app.request(
+          "http://localhost/api/games/unknown_game_01/saves/file1",
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ data: "x" }),
+          },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/saves/.bad`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ data: "x" }),
+          },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(400);
+
+    // 404 save_not_found still sends Cache-Control: no-store.
+    const missingSlotRes = await app.request(
+      `http://localhost/api/games/${game.id}/saves/file77`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(missingSlotRes.headers.get("cache-control")).toBe("no-store");
+
+    // Without savesService configured, endpoints return 503.
+    const unconfiguredApp = createHostApp({ accessService, libraryService });
+    expect(
+      (
+        await unconfiguredApp.request(
+          `http://localhost/api/games/${game.id}/saves`,
+          undefined,
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(503);
   });
 });

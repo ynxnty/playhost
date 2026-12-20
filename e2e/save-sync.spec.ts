@@ -57,6 +57,7 @@ async function startTestHost(): Promise<{
           try {
             resolvePromise(JSON.parse(line) as TestHostInfo);
           } catch (err) {
+            child.kill("SIGTERM");
             rejectPromise(err);
           }
         }
@@ -78,14 +79,17 @@ async function startTestHost(): Promise<{
   const stop = async (): Promise<void> => {
     if (!child.killed && child.exitCode === null) {
       await new Promise<void>((res) => {
-        child.once("exit", () => res());
-        child.kill("SIGTERM");
-        setTimeout(() => {
+        const killTimer = setTimeout(() => {
           if (child.exitCode === null) {
             child.kill("SIGKILL");
           }
           res();
         }, 3_000);
+        child.once("exit", () => {
+          clearTimeout(killTimer);
+          res();
+        });
+        child.kill("SIGTERM");
       });
     }
     rmSync(tempDataDir, { recursive: true, force: true });
@@ -172,9 +176,15 @@ test.describe("host save-data sync (R0003-1, R0003-3)", () => {
           setupNewGame: () => void;
           saveGame: (slot: number) => boolean;
         };
+        ConfigManager: {
+          alwaysDash: boolean;
+          save: () => void;
+        };
         $gameVariables: { setValue: (id: number, value: number) => void };
         $gameParty: { gainGold: (amount: number) => void };
       };
+      w.ConfigManager.alwaysDash = true;
+      w.ConfigManager.save();
       w.DataManager.setupNewGame();
       w.$gameVariables.setValue(1, 4242);
       w.$gameParty.gainGold(777);
@@ -189,8 +199,9 @@ test.describe("host save-data sync (R0003-1, R0003-3)", () => {
     const savesDir = join(host.info.dataDir, "saves", host.info.gameId);
     expect(existsSync(join(savesDir, "file1.sav"))).toBe(true);
     expect(existsSync(join(savesDir, "global.sav"))).toBe(true);
+    expect(existsSync(join(savesDir, "config.sav"))).toBe(true);
 
-    // Context B: completely fresh browser context loads the exact same save.
+    // Context B: completely fresh browser context loads the exact same save and config.
     const ctxB = await browser.newContext();
     const pageB = await ctxB.newPage();
     const errorsB: string[] = [];
@@ -205,19 +216,31 @@ test.describe("host save-data sync (R0003-1, R0003-3)", () => {
           isAnySavefileExists: () => boolean;
           loadGame: (slot: number) => boolean;
         };
+        ConfigManager: {
+          alwaysDash: boolean;
+          load: () => void;
+        };
         $gameVariables: { value: (id: number) => number };
         $gameParty: { gold: () => number };
       };
+      w.ConfigManager.load();
       const hasAny = w.DataManager.isAnySavefileExists();
       const ok = w.DataManager.loadGame(1);
       return {
         hasAny,
         ok,
+        alwaysDash: w.ConfigManager.alwaysDash,
         var1: w.$gameVariables.value(1),
         gold: w.$gameParty.gold(),
       };
     });
-    expect(loaded).toEqual({ hasAny: true, ok: true, var1: 4242, gold: 777 });
+    expect(loaded).toEqual({
+      hasAny: true,
+      ok: true,
+      alwaysDash: true,
+      var1: 4242,
+      gold: 777,
+    });
     expect(errorsB).toEqual([]);
     await assertZeroBrowserStorage(pageB);
     await ctxB.close();
@@ -234,7 +257,7 @@ test.describe("host save-data sync (R0003-1, R0003-3)", () => {
     await page.goto(gameUrl);
     await waitForTitleScene(page);
 
-    await page.route("**/api/games/*/saves/*", (route) => route.abort());
+    await page.route("**/api/games/*/saves**", (route) => route.abort());
 
     const saveOk = await page.evaluate(() => {
       const w = globalThis as unknown as {
