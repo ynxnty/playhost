@@ -1,0 +1,34 @@
+id: R0006-1-common-patch-no-game-literals
+language: TypeScript
+severity: error
+message: "R0006-1: Common Patch must not contain game-specific paths or identity branches"
+files:
+  - "packages/compat/src/**/*.ts"
+ignores:
+  - "packages/compat/src/**/*.test.ts"
+rule:
+  any:
+    - kind: string
+      regex: "(/Users/|/Volumes/|C:\\\\|Games/RPGMaker)"
+    - kind: template_string
+      regex: "(/Users/|/Volumes/|C:\\\\|Games/RPGMaker)"
+    - all:
+        - kind: binary_expression
+        - has:
+            field: left
+            regex: "(gameId|gameTitle|\\.title)$"
+        - has:
+            field: right
+            kind: string
+            not:
+              regex: '^[''"](string|undefined|object)[''"]$'
+    - all:
+        - kind: binary_expression
+        - has:
+            field: right
+            regex: "(gameId|gameTitle|\\.title)$"
+        - has:
+            field: left
+            kind: string
+            not:
+              regex: '^[''"](string|undefined|object)[''"]$'

@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./compat-keys": "./src/compat-keys.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

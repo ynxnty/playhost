@@ -16,6 +16,12 @@ export {
   HostSettingsSchema,
 } from "./api";
 export {
+  type CompatRuntimeConfig,
+  CompatRuntimeConfigSchema,
+  PLAYHOST_COMPAT_APPLIED_KEY,
+  PLAYHOST_GLOBAL_KEY,
+} from "./compat";
+export {
   type ConfirmRelinkRequest,
   ConfirmRelinkRequestSchema,
   type GameEngine,

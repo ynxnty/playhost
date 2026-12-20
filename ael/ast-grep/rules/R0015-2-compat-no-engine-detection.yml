@@ -1,0 +1,18 @@
+id: R0015-2-compat-no-engine-detection
+language: TypeScript
+severity: error
+message: "R0015-2: Common Patch must not detect the engine; it receives engine from the host"
+files:
+  - "packages/compat/src/**/*.ts"
+ignores:
+  - "packages/compat/src/**/*.test.ts"
+rule:
+  any:
+    - kind: identifier
+      regex: "^RPGMAKER_NAME$"
+    - kind: property_identifier
+      regex: "^RPGMAKER_NAME$"
+    - kind: string
+      regex: "(rpg_core\\.js|rmmz_core\\.js|RPGMAKER_NAME)"
+    - kind: template_string
+      regex: "(rpg_core\\.js|rmmz_core\\.js|RPGMAKER_NAME)"

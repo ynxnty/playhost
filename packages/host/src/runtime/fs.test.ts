@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,8 +13,10 @@ import {
   ensureDir,
   listSubdirectories,
   pathExists,
+  readBinaryFile,
   readJsonFile,
   readTextFile,
+  resolveContainedFile,
   watchDirectory,
   writeJsonFile,
 } from "./fs";
@@ -112,5 +115,40 @@ describe("runtime/fs", () => {
     mkdirSync(join(base, "after-close"));
     await new Promise((r) => setTimeout(r, 120));
     expect(calls).toBe(callsAfterClose);
+  });
+
+  test("readBinaryFile preserves raw bytes and returns null for missing files", async () => {
+    const base = realpathSync(makeTempDir());
+    const target = join(base, "asset.rpgmvp");
+    const raw = new Uint8Array([
+      0x52, 0x50, 0x47, 0x4d, 0x56, 0x00, 0x00, 0x00, 0xff,
+    ]);
+    writeFileSync(target, raw);
+
+    expect(await readBinaryFile(join(base, "missing.rpgmvp"))).toBeNull();
+    expect(await readBinaryFile(target)).toEqual(raw);
+  });
+
+  test("resolveContainedFile serves nested files and blocks traversal and symlink escapes", () => {
+    const outer = realpathSync(makeTempDir());
+    const root = join(outer, "game");
+    const nested = join(root, "img", "titles1");
+    mkdirSync(nested, { recursive: true });
+    const titleFile = join(nested, "Title.rpgmvp");
+    const secretFile = join(outer, "secret.txt");
+    writeFileSync(titleFile, "img", "utf8");
+    writeFileSync(secretFile, "secret", "utf8");
+    symlinkSync(secretFile, join(root, "escape-link.txt"));
+
+    expect(resolveContainedFile(root, "img/titles1/Title.rpgmvp")).toBe(
+      titleFile,
+    );
+    expect(resolveContainedFile(root, "../secret.txt")).toBeNull();
+    expect(resolveContainedFile(root, "%2e%2e/secret.txt")).toBeNull();
+    expect(resolveContainedFile(root, "img\\titles1\\Title.rpgmvp")).toBeNull();
+    expect(
+      resolveContainedFile(root, "img/titles1/Title.rpgmvp\0.js"),
+    ).toBeNull();
+    expect(resolveContainedFile(root, "escape-link.txt")).toBeNull();
   });
 });

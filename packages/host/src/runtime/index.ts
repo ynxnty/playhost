@@ -15,9 +15,11 @@ export {
   isFile,
   listSubdirectories,
   pathExists,
+  readBinaryFile,
   readJsonFile,
   readTextFile,
   resolveCanonicalPath,
+  resolveContainedFile,
   watchDirectory,
   writeJsonFile,
 } from "./fs";

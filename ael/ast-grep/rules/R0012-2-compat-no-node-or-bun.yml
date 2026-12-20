@@ -1,0 +1,47 @@
+id: R0012-2-compat-no-node-or-bun
+language: TypeScript
+severity: error
+message: "R0012-2: Common Patch must not reference Node builtins, bun:* modules, or Bun.*"
+files:
+  - "packages/compat/src/**/*.ts"
+ignores:
+  - "packages/compat/src/**/*.test.ts"
+rule:
+  any:
+    - kind: identifier
+      regex: "^Bun$"
+    - kind: property_identifier
+      regex: "^Bun$"
+    - all:
+        - kind: import_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"](node:|bun:|(fs|path|crypto|os|child_process|http|https|net|stream|buffer|url|util|process)(/|$|[''"]))'
+    - all:
+        - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"](node:|bun:|(fs|path|crypto|os|child_process|http|https|net|stream|buffer|url|util|process)(/|$|[''"]))'
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+            - has:
+                field: function
+                kind: member_expression
+                regex: "^import\\.meta\\.require$"
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                - kind: template_string
+              regex: '^[''"`](node:|bun:|(fs|path|crypto|os|child_process|http|https|net|stream|buffer|url|util|process)(/|$|[''"`]))'

@@ -1,4 +1,5 @@
 export * as access from "./access";
+export * as delivery from "./delivery";
 export * as http from "./http";
 export * as library from "./library";
 export * as runtime from "./runtime";

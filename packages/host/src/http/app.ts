@@ -6,6 +6,11 @@ import {
 import { Hono } from "hono";
 import type { AccessService } from "../access";
 import {
+  COMPAT_BUNDLE_URL_PATH,
+  type DeliveredAsset,
+  type DeliveryService,
+} from "../delivery";
+import {
   AlreadyRegisteredError,
   GameFolderOverlapError,
   GameNotFoundError,
@@ -21,12 +26,24 @@ import {
   requireLoopback,
 } from "./middleware";
 
+function toAssetResponse(asset: DeliveredAsset): Response {
+  const headers: Record<string, string> = {
+    "Content-Type": asset.contentType,
+  };
+  if (asset.cacheControl) {
+    headers["Cache-Control"] = asset.cacheControl;
+  }
+  return new Response(new Uint8Array(asset.body), { status: 200, headers });
+}
+
 export function createHostApp(options: {
   accessService: AccessService;
   libraryService?: LibraryService;
+  deliveryService?: DeliveryService;
   registerRoutes?: (app: Hono<HostEnv>) => void;
 }) {
-  const { accessService, libraryService, registerRoutes } = options;
+  const { accessService, libraryService, deliveryService, registerRoutes } =
+    options;
   const app = new Hono<HostEnv>()
     .use("*", createAccessMiddleware(accessService))
     .get("/api/access/status", (c) => {
@@ -170,6 +187,52 @@ export function createHostApp(options: {
         }
         throw error;
       }
+    })
+    .get(COMPAT_BUNDLE_URL_PATH, async (c) => {
+      if (!deliveryService) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      const asset = await deliveryService.serveCompatBundle();
+      if (!asset) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      return toAssetResponse(asset);
+    })
+    .get("/games/:gameId", (c) => {
+      const gameId = c.req.param("gameId");
+      if (!deliveryService?.isGameAvailable(gameId)) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      return c.redirect(`/games/${encodeURIComponent(gameId)}/`, 302);
+    })
+    .get("/games/:gameId/", async (c) => {
+      if (!deliveryService) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      const asset = await deliveryService.serveGameAsset(
+        c.req.param("gameId"),
+        "index.html",
+      );
+      if (!asset) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      return toAssetResponse(asset);
+    })
+    .get("/games/:gameId/*", async (c) => {
+      if (!deliveryService) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      const gameId = c.req.param("gameId");
+      const prefix = `/games/${gameId}/`;
+      const rawUrlPath = new URL(c.req.url).pathname;
+      const subpath = rawUrlPath.startsWith(prefix)
+        ? rawUrlPath.slice(prefix.length)
+        : c.req.path.slice(prefix.length);
+      const asset = await deliveryService.serveGameAsset(gameId, subpath);
+      if (!asset) {
+        return c.json({ error: "not_found" as const }, 404);
+      }
+      return toAssetResponse(asset);
     });
 
   registerRoutes?.(app as unknown as Hono<HostEnv>);

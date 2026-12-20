@@ -7,12 +7,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
   createAccessService,
   PIN_LOCKOUT_DURATION_MS,
   PIN_MAX_FAILED_ATTEMPTS,
 } from "../access";
+import { COMPAT_BUNDLE_URL_PATH, createDeliveryService } from "../delivery";
 import { createLibraryService } from "../library";
 import { resolveDataDir } from "../runtime";
 import { createHostApp } from "./app";
@@ -34,7 +35,7 @@ async function makeTestApp() {
     accessService,
     libraryService,
     registerRoutes(hono) {
-      hono.get("/games/game-1/img/title.png", (c) => c.text("image-bytes"));
+      hono.get("/api/protected-check", (c) => c.text("image-bytes"));
       hono.post("/api/host-only", requireLoopback, (c) => c.json({ ok: true }));
     },
   });
@@ -101,7 +102,7 @@ describe("host HTTP access control", () => {
       });
 
       const gameRes = await app.request(
-        "http://localhost/games/game-1/img/title.png",
+        "http://localhost/api/protected-check",
         undefined,
         { remoteAddress },
       );
@@ -139,7 +140,7 @@ describe("host HTTP access control", () => {
 
     const cookiePair = (setCookie ?? "").split(";")[0] ?? "";
     const gameRes = await app.request(
-      "http://playhost.local/games/game-1/img/title.png",
+      "http://playhost.local/api/protected-check",
       { headers: { Cookie: cookiePair } },
       { remoteAddress: "192.168.1.60" },
     );
@@ -365,5 +366,124 @@ describe("host HTTP access control", () => {
     );
     expect(localMissing.status).toBe(404);
     expect(await localMissing.json()).toEqual({ error: "game_not_found" });
+  });
+
+  test("delivers registered MV game HTML, encrypted assets, and compat bundle behind PIN", async () => {
+    const root = mkdtempSync(join(tmpdir(), "playhost-http-delivery-"));
+    tempDirs.push(root);
+    const dataDir = resolveDataDir({ overrideDir: join(root, "data") });
+    const rawGame = join(root, "mv-game");
+    mkdirSync(join(rawGame, "js"), { recursive: true });
+    mkdirSync(join(rawGame, "data"), { recursive: true });
+    mkdirSync(join(rawGame, "img", "titles1"), { recursive: true });
+    writeFileSync(
+      join(rawGame, "index.html"),
+      `<!DOCTYPE html><html><head></head><body><script src="js/rpg_core.js"></script></body></html>`,
+      "utf8",
+    );
+    writeFileSync(join(rawGame, "js", "rpg_core.js"), "// mv", "utf8");
+    writeFileSync(
+      join(rawGame, "data", "System.json"),
+      JSON.stringify({ gameTitle: "Playable MV", hasEncryptedImages: true }),
+      "utf8",
+    );
+    const encrypted = new Uint8Array([
+      0x52, 0x50, 0x47, 0x4d, 0x56, 0x00, 0x01, 0x02,
+    ]);
+    writeFileSync(join(rawGame, "img", "titles1", "Title.rpgmvp"), encrypted);
+    writeFileSync(join(root, "secret.txt"), "nope", "utf8");
+
+    const accessService = await createAccessService({ dataDir });
+    const libraryService = await createLibraryService({ dataDir });
+    const game = await libraryService.registerByPath(realpathSync(rawGame));
+    const deliveryService = createDeliveryService({
+      libraryService,
+      compatBundlePath: resolve(
+        import.meta.dir,
+        "..",
+        "..",
+        "..",
+        "compat",
+        "dist",
+        "compat.iife.js",
+      ),
+    });
+    const app = createHostApp({
+      accessService,
+      libraryService,
+      deliveryService,
+    });
+
+    // Non-loopback without PIN is blocked for game HTML, assets, and compat bundle.
+    expect(
+      (
+        await app.request(
+          `http://playhost.local/games/${game.id}/`,
+          undefined,
+          {
+            remoteAddress: "192.168.1.90",
+          },
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await app.request(
+          `http://playhost.local${COMPAT_BUNDLE_URL_PATH}`,
+          undefined,
+          { remoteAddress: "192.168.1.90" },
+        )
+      ).status,
+    ).toBe(401);
+
+    // Redirect without trailing slash.
+    const redirectRes = await app.request(
+      `http://localhost/games/${game.id}`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(redirectRes.status).toBe(302);
+    expect(redirectRes.headers.get("location")).toBe(`/games/${game.id}/`);
+
+    // HTML includes injected config and common patch before rpg_core.js.
+    const htmlRes = await app.request(
+      `http://localhost/games/${game.id}/`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(htmlRes.status).toBe(200);
+    const html = await htmlRes.text();
+    expect(html).toContain(COMPAT_BUNDLE_URL_PATH);
+    expect(html.indexOf(COMPAT_BUNDLE_URL_PATH)).toBeLessThan(
+      html.indexOf("js/rpg_core.js"),
+    );
+
+    // Encrypted binary asset served verbatim.
+    const assetRes = await app.request(
+      `http://localhost/games/${game.id}/img/titles1/Title.rpgmvp`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(assetRes.status).toBe(200);
+    expect(new Uint8Array(await assetRes.arrayBuffer())).toEqual(encrypted);
+
+    // Path traversal blocked.
+    const travRes = await app.request(
+      `http://localhost/games/${game.id}/%2e%2e/secret.txt`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(travRes.status).toBe(404);
+
+    // Built compat bundle served as static JS.
+    const bundleRes = await app.request(
+      `http://localhost${COMPAT_BUNDLE_URL_PATH}`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(bundleRes.status).toBe(200);
+    expect(bundleRes.headers.get("content-type")).toBe(
+      "application/javascript; charset=utf-8",
+    );
   });
 });

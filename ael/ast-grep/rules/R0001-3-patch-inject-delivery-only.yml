@@ -1,0 +1,17 @@
+id: R0001-3-patch-inject-delivery-only
+language: TypeScript
+severity: error
+message: "R0001-3: Compat patch injection must live only in packages/host/src/delivery/"
+files:
+  - "packages/host/src/**/*.ts"
+ignores:
+  - "packages/host/src/delivery/**"
+  - "packages/host/src/**/*.test.ts"
+rule:
+  any:
+    - kind: identifier
+      regex: "^injectCompatScripts$"
+    - kind: string
+      regex: "(compat\\.iife\\.js|__PLAYHOST__)"
+    - kind: template_string
+      regex: "(compat\\.iife\\.js|__PLAYHOST__)"
