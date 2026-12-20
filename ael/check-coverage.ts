@@ -1,0 +1,186 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+export type RuleMappingEntry =
+  | { status: "enforced"; check: string; description?: string }
+  | { status: "planned"; issue: number; description?: string }
+  | { status: "manual"; description?: string };
+
+export interface AdrRule {
+  id: string;
+  file: string;
+  status: string;
+  text: string;
+  markedManual: boolean;
+}
+
+export interface CheckResult {
+  errors: string[];
+  warnings: string[];
+  summary: string;
+}
+
+export const REGISTERED_CHECKS = new Set<string>([
+  "adr-coverage",
+  "ci-workflow",
+  "packages-layout",
+  "package-boundaries",
+  "contract-isolated",
+]);
+
+function parseFrontmatterStatus(content: string): string {
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!match?.[1]) {
+    return "unknown";
+  }
+  const statusLine = match[1].match(/^status:\s*(.+)$/m);
+  return statusLine?.[1]?.trim() ?? "unknown";
+}
+
+function isSupersededOrDeprecated(status: string): boolean {
+  return status.startsWith("superseded") || status.startsWith("deprecated");
+}
+
+function extractAdrRules(adrDir: string): AdrRule[] {
+  const files = readdirSync(adrDir)
+    .filter((f) => f.endsWith(".md"))
+    .sort();
+  const rules: AdrRule[] = [];
+  const rulePattern = /^- (R\d{4}-\d+)[：:](.*)$/gm;
+
+  for (const file of files) {
+    const content = readFileSync(join(adrDir, file), "utf8");
+    const status = parseFrontmatterStatus(content);
+    for (const match of content.matchAll(rulePattern)) {
+      const id = match[1];
+      const text = (match[2] ?? "").trim();
+      if (!id) continue;
+      rules.push({
+        id,
+        file,
+        status,
+        text,
+        markedManual: text.includes("手動"),
+      });
+    }
+  }
+  return rules;
+}
+
+export function checkAdrCoverage(options: {
+  adrDir: string;
+  rulesPath: string;
+  registeredChecks: Set<string>;
+}): CheckResult {
+  const { adrDir, rulesPath, registeredChecks } = options;
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  const adrRules = extractAdrRules(adrDir);
+  const adrRuleById = new Map<string, AdrRule>();
+  for (const rule of adrRules) {
+    if (adrRuleById.has(rule.id)) {
+      errors.push(`Duplicate ADR rule ID ${rule.id} found in ${rule.file}`);
+      continue;
+    }
+    adrRuleById.set(rule.id, rule);
+  }
+
+  const rawRules = JSON.parse(readFileSync(rulesPath, "utf8")) as Record<
+    string,
+    Partial<RuleMappingEntry>
+  >;
+
+  let acceptedCount = 0;
+  let enforcedCount = 0;
+  let plannedCount = 0;
+  let manualCount = 0;
+
+  for (const rule of adrRules) {
+    if (isSupersededOrDeprecated(rule.status)) {
+      if (Object.hasOwn(rawRules, rule.id)) {
+        warnings.push(
+          `[warn] ${rule.id} (${rule.file}, status: ${rule.status}) is still present in rules.json`,
+        );
+      }
+      continue;
+    }
+
+    if (rule.status !== "accepted") {
+      continue;
+    }
+
+    acceptedCount += 1;
+    const entry = rawRules[rule.id];
+    if (!entry) {
+      if (rule.markedManual) {
+        manualCount += 1;
+        continue;
+      }
+      errors.push(
+        `[R0009-1] Missing mapping for accepted rule ${rule.id} (${rule.file}): ${rule.text}`,
+      );
+      continue;
+    }
+
+    if (entry.status === "enforced") {
+      enforcedCount += 1;
+      if (
+        typeof entry.check !== "string" ||
+        !registeredChecks.has(entry.check)
+      ) {
+        errors.push(
+          `[R0009-1] Rule ${rule.id} references unregistered check "${String(entry.check)}"`,
+        );
+      }
+    } else if (entry.status === "planned") {
+      plannedCount += 1;
+      if (
+        typeof entry.issue !== "number" ||
+        !Number.isInteger(entry.issue) ||
+        entry.issue <= 0
+      ) {
+        errors.push(
+          `[R0009-1] Planned rule ${rule.id} must specify a positive integer "issue" number`,
+        );
+      }
+    } else if (entry.status === "manual") {
+      manualCount += 1;
+    } else {
+      errors.push(
+        `[R0009-1] Rule ${rule.id} has invalid status "${String(entry.status)}"`,
+      );
+    }
+  }
+
+  for (const id of Object.keys(rawRules)) {
+    if (!adrRuleById.has(id)) {
+      errors.push(
+        `[R0009-1] rules.json contains unknown rule ID ${id} (not found in any ADR)`,
+      );
+    }
+  }
+
+  const summary = `ADR coverage: ${acceptedCount} accepted rules (enforced: ${enforcedCount}, planned: ${plannedCount}, manual: ${manualCount})`;
+  return { errors, warnings, summary };
+}
+
+if (import.meta.main) {
+  const rootDir = resolve(import.meta.dir, "..");
+  const result = checkAdrCoverage({
+    adrDir: join(rootDir, "docs", "adr"),
+    rulesPath: join(rootDir, "ael", "rules.json"),
+    registeredChecks: REGISTERED_CHECKS,
+  });
+
+  for (const warning of result.warnings) {
+    console.warn(warning);
+  }
+  if (result.errors.length > 0) {
+    for (const error of result.errors) {
+      console.error(error);
+    }
+    process.exit(1);
+  }
+  console.log(result.summary);
+}
