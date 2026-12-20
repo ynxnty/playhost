@@ -3,6 +3,7 @@ import {
   PinVerifyRequestSchema,
   RegisterGameRequestSchema,
   SaveDataPayloadSchema,
+  UpdateGamePatchRequestSchema,
 } from "@playhost/contract";
 import { Hono } from "hono";
 import type { AccessService } from "../access";
@@ -10,6 +11,9 @@ import {
   COMPAT_BUNDLE_URL_PATH,
   type DeliveredAsset,
   type DeliveryService,
+  type GamePatchStore,
+  InvalidGamePatchError,
+  PatchGameNotFoundError,
 } from "../delivery";
 import {
   AlreadyRegisteredError,
@@ -47,6 +51,7 @@ export function createHostApp(options: {
   accessService: AccessService;
   libraryService?: LibraryService;
   deliveryService?: DeliveryService;
+  gamePatchStore?: GamePatchStore;
   savesService?: SavesService;
   registerRoutes?: (app: Hono<HostEnv>) => void;
 }) {
@@ -54,6 +59,7 @@ export function createHostApp(options: {
     accessService,
     libraryService,
     deliveryService,
+    gamePatchStore,
     savesService,
     registerRoutes,
   } = options;
@@ -255,6 +261,53 @@ export function createHostApp(options: {
       }
       return toAssetResponse(asset);
     })
+    .get("/api/games/:gameId/patch", requireLoopback, async (c) => {
+      if (!gamePatchStore) {
+        return c.json({ error: "not_configured" as const }, 503);
+      }
+      const gameId = c.req.param("gameId");
+      try {
+        const patch = await gamePatchStore.getPatch(gameId);
+        c.header("Cache-Control", "no-store");
+        return c.json({ gameId, patch }, 200);
+      } catch (error) {
+        if (error instanceof PatchGameNotFoundError) {
+          return c.json({ error: "game_not_found" as const }, 404);
+        }
+        if (error instanceof InvalidGamePatchError) {
+          return c.json({ error: "invalid_patch" as const }, 500);
+        }
+        throw error;
+      }
+    })
+    .put("/api/games/:gameId/patch", requireLoopback, async (c) => {
+      if (!gamePatchStore) {
+        return c.json({ error: "not_configured" as const }, 503);
+      }
+      const contentType = c.req.header("content-type") ?? "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        return c.json({ error: "invalid_content_type" as const }, 415);
+      }
+      const body = await c.req.json().catch(() => null);
+      const parsed = UpdateGamePatchRequestSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json({ error: "invalid_patch" as const }, 400);
+      }
+      const gameId = c.req.param("gameId");
+      try {
+        const patch = await gamePatchStore.savePatch(gameId, parsed.data);
+        c.header("Cache-Control", "no-store");
+        return c.json({ gameId, patch }, 200);
+      } catch (error) {
+        if (error instanceof PatchGameNotFoundError) {
+          return c.json({ error: "game_not_found" as const }, 404);
+        }
+        if (error instanceof InvalidGamePatchError) {
+          return c.json({ error: "invalid_patch" as const }, 400);
+        }
+        throw error;
+      }
+    })
     .get("/games/:gameId", (c) => {
       const gameId = c.req.param("gameId");
       if (!deliveryService?.isGameAvailable(gameId)) {
@@ -279,14 +332,24 @@ export function createHostApp(options: {
         return c.json({ error: "not_found" as const }, 404);
       }
       const gameId = c.req.param("gameId");
-      const asset = await deliveryService.serveGameAsset(gameId, "index.html");
-      if (!asset) {
-        return c.json({ error: "not_found" as const }, 404);
+      try {
+        const asset = await deliveryService.serveGameAsset(
+          gameId,
+          "index.html",
+        );
+        if (!asset) {
+          return c.json({ error: "not_found" as const }, 404);
+        }
+        if (c.req.method === "GET") {
+          await libraryService?.markGamePlayed(gameId);
+        }
+        return toAssetResponse(asset);
+      } catch (error) {
+        if (error instanceof InvalidGamePatchError) {
+          return c.json({ error: "invalid_patch" as const }, 500);
+        }
+        throw error;
       }
-      if (c.req.method === "GET") {
-        await libraryService?.markGamePlayed(gameId);
-      }
-      return toAssetResponse(asset);
     })
     .get("/games/:gameId/*", async (c) => {
       if (!deliveryService) {
@@ -298,11 +361,18 @@ export function createHostApp(options: {
       const subpath = rawUrlPath.startsWith(prefix)
         ? rawUrlPath.slice(prefix.length)
         : c.req.path.slice(prefix.length);
-      const asset = await deliveryService.serveGameAsset(gameId, subpath);
-      if (!asset) {
-        return c.json({ error: "not_found" as const }, 404);
+      try {
+        const asset = await deliveryService.serveGameAsset(gameId, subpath);
+        if (!asset) {
+          return c.json({ error: "not_found" as const }, 404);
+        }
+        return toAssetResponse(asset);
+      } catch (error) {
+        if (error instanceof InvalidGamePatchError) {
+          return c.json({ error: "invalid_patch" as const }, 500);
+        }
+        throw error;
       }
-      return toAssetResponse(asset);
     })
     .get("/api/games/:gameId/saves", (c) => {
       if (!savesService) {
