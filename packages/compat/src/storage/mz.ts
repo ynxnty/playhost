@@ -183,7 +183,16 @@ export function applyMzStoragePatch(
 
   registerDeferredPatch(
     targetGlobal,
-    () => typeof targetGlobal.StorageManager === "function",
+    () => {
+      const sm = targetGlobal.StorageManager as
+        | Record<string, unknown>
+        | undefined;
+      return (
+        typeof sm === "function" &&
+        typeof sm.saveZip === "function" &&
+        typeof sm.loadZip === "function"
+      );
+    },
     () => patchMzStorageManager(bridge, targetGlobal),
   );
   registerDeferredPatch(

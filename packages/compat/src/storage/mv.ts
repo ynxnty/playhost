@@ -177,7 +177,17 @@ export function applyMvStoragePatch(
 ): void {
   registerDeferredPatch(
     targetGlobal,
-    () => typeof targetGlobal.StorageManager === "function",
+    () => {
+      const sm = targetGlobal.StorageManager as
+        | Record<string, unknown>
+        | undefined;
+      return (
+        typeof sm === "function" &&
+        typeof sm.save === "function" &&
+        typeof sm.load === "function" &&
+        typeof sm.webStorageKey === "function"
+      );
+    },
     () => patchMvStorageManager(config, targetGlobal),
   );
 }

@@ -1,9 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { applyStoragePatch } from "./index";
 
-function makeStorageManagerStub(): Record<string, unknown> {
-  return function StorageManager() {} as unknown as Record<string, unknown>;
+function makeStorageManagerStub(
+  methods: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const fn = function StorageManager() {} as unknown as Record<string, unknown>;
+  Object.assign(fn, methods);
+  return fn;
 }
+
+const MV_METHODS = { save() {}, load() {}, webStorageKey() {} };
+const MZ_METHODS = { saveZip() {}, loadZip() {} };
 
 describe("compat/storage MV bridge", () => {
   test("redirects StorageManager save/load/exists to sync XHR and caches slots on load(0)", () => {
@@ -59,7 +66,7 @@ describe("compat/storage MV bridge", () => {
       }
     }
 
-    const storageManager = makeStorageManagerStub();
+    const storageManager = makeStorageManagerStub(MV_METHODS);
     const targetGlobal: Record<string, unknown> = {
       XMLHttpRequest: MockXhr,
       StorageManager: storageManager,
@@ -110,7 +117,7 @@ describe("compat/storage MV bridge", () => {
       send() {}
     }
 
-    const storageManager = makeStorageManagerStub();
+    const storageManager = makeStorageManagerStub(MV_METHODS);
     const targetGlobal: Record<string, unknown> = {
       XMLHttpRequest: FailingXhr,
       StorageManager: storageManager,
@@ -143,7 +150,7 @@ describe("compat/storage MV bridge", () => {
     applyStoragePatch({ gameId: "mv_game_0001", engine: "mv" }, targetGlobal);
     expect(listeners.get("load")?.size).toBe(1);
 
-    const storageManager = makeStorageManagerStub();
+    const storageManager = makeStorageManagerStub(MV_METHODS);
     targetGlobal.StorageManager = storageManager;
     for (const fn of [...(listeners.get("load") ?? [])]) {
       fn();
@@ -152,6 +159,41 @@ describe("compat/storage MV bridge", () => {
     expect(listeners.get("load")?.size).toBe(0);
     expect(
       (storageManager as Record<string, () => unknown>).isLocalMode?.(),
+    ).toBe(false);
+  });
+
+  test("ignores browser built-in StorageManager until MV StorageManager loads", () => {
+    const listeners = new Map<string, Set<() => void>>();
+    const doc = {
+      addEventListener(type: string, fn: () => void) {
+        const set = listeners.get(type) ?? new Set();
+        set.add(fn);
+        listeners.set(type, set);
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn);
+      },
+    };
+    const nativeStub = makeStorageManagerStub();
+    const targetGlobal: Record<string, unknown> = {
+      document: doc,
+      StorageManager: nativeStub,
+    };
+
+    applyStoragePatch({ gameId: "mv_game_0001", engine: "mv" }, targetGlobal);
+    // Built-in Web API constructor lacks MV static methods, so patch must stay deferred.
+    expect(nativeStub.isLocalMode).toBeUndefined();
+    expect(listeners.get("load")?.size).toBe(1);
+
+    const mvStorageManager = makeStorageManagerStub(MV_METHODS);
+    targetGlobal.StorageManager = mvStorageManager;
+    for (const fn of [...(listeners.get("load") ?? [])]) {
+      fn();
+    }
+
+    expect(listeners.get("load")?.size).toBe(0);
+    expect(
+      (mvStorageManager as Record<string, () => unknown>).isLocalMode?.(),
     ).toBe(false);
   });
 });
@@ -188,7 +230,7 @@ describe("compat/storage MZ bridge", () => {
       return { ok: true, status: 200, json: async () => ({ slot, data }) };
     };
 
-    const storageManager = makeStorageManagerStub();
+    const storageManager = makeStorageManagerStub(MZ_METHODS);
     const localforage: Record<string, unknown> = {};
     const targetGlobal: Record<string, unknown> = {
       fetch: mockFetch,
