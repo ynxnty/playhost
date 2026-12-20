@@ -127,12 +127,20 @@ function patchMzStorageManager(
     // Saves on host are never deleted by compat patches (R0003-4).
   };
 
+  const syncForageKeys = (): string[] => {
+    const keys = bridge.getKeys();
+    storageManager._forageKeys = keys;
+    return keys;
+  };
+  const saveAndSync = async (saveName: string, zip: string): Promise<void> => {
+    await bridge.saveSlot(saveName, zip);
+    syncForageKeys();
+  };
+
   storageManager.isLocalMode = () => false;
-  storageManager.saveZip = (saveName: string, zip: string) =>
-    bridge.saveSlot(saveName, zip);
+  storageManager.saveZip = saveAndSync;
   storageManager.loadZip = (saveName: string) => bridge.loadSlot(saveName);
-  storageManager.saveToForage = (saveName: string, zip: string) =>
-    bridge.saveSlot(saveName, zip);
+  storageManager.saveToForage = saveAndSync;
   storageManager.loadFromForage = (saveName: string) =>
     bridge.loadSlot(saveName);
   storageManager.removeForage = noOp;
@@ -142,13 +150,12 @@ function patchMzStorageManager(
   storageManager.updateForageKeys = async () => {
     keysUpdated = false;
     await bridge.listSlots();
-    storageManager._forageKeys = bridge.getKeys();
+    const keys = syncForageKeys();
     keysUpdated = true;
-    return storageManager._forageKeys;
+    return keys;
   };
   storageManager.forageKeysUpdated = () => keysUpdated;
-  storageManager.saveToLocalFile = (saveName: string, zip: string) =>
-    bridge.saveSlot(saveName, zip);
+  storageManager.saveToLocalFile = saveAndSync;
   storageManager.loadFromLocalFile = (saveName: string) =>
     bridge.loadSlot(saveName);
   storageManager.localFileExists = (saveName: string) =>
@@ -164,15 +171,45 @@ function patchLocalForage(
   if (!lf) {
     return;
   }
+  const noOp = async (): Promise<void> => {
+    // Host saves are never deleted by compat patches (R0003-4).
+  };
   lf.setItem = async (key: string, value: string) => {
     await bridge.saveSlot(key, value);
     return value;
   };
   lf.getItem = (key: string) => bridge.loadSlot(key);
   lf.keys = () => bridge.listSlots();
-  lf.removeItem = async () => {
-    // Host saves are never deleted by compat patches (R0003-4).
+  lf.length = async () => (await bridge.listSlots()).length;
+  lf.key = async (index: number) => {
+    const keys = await bridge.listSlots();
+    return keys[index] ?? null;
   };
+  lf.iterate = async (
+    iteratee: (
+      value: string | null,
+      key: string,
+      iterationNumber: number,
+    ) => unknown,
+  ) => {
+    const keys = await bridge.listSlots();
+    for (let i = 0; i < keys.length; i += 1) {
+      const k = keys[i];
+      if (!k) continue;
+      const value = await bridge.loadSlot(k);
+      const result = iteratee(value, k, i + 1);
+      if (result !== undefined) {
+        return result;
+      }
+    }
+    return undefined;
+  };
+  lf.removeItem = noOp;
+  lf.clear = noOp;
+  lf.dropInstance = noOp;
+  lf.setDriver = async () => undefined;
+  lf.config = () => false;
+  lf.createInstance = () => lf;
 }
 
 export function applyMzStoragePatch(

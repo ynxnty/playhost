@@ -262,9 +262,52 @@ describe("compat/storage MZ bridge", () => {
 
     await sm.removeForage?.("file1");
     await lf.removeItem?.("file1");
+    await lf.clear?.();
+    await lf.dropInstance?.();
     expect(store.has("file1")).toBe(true);
+    expect(await lf.length?.()).toBe(2);
+    expect(await lf.key?.(0)).toBe("config");
+    expect(lf.config?.({ driver: "localStorage" })).toBe(false);
+    expect(lf.createInstance?.()).toBe(lf);
+    expect(Array.isArray(storageManager._forageKeys)).toBe(true);
+
+    // saveZip keeps _forageKeys synchronized without waiting for updateForageKeys().
+    await sm.saveZip?.("file3", "zip-data-3");
+    expect(storageManager._forageKeys).toContain("file3");
 
     failMode = true;
     await expect(sm.saveZip?.("file2", "fail")).rejects.toThrow();
+  });
+
+  test("ignores browser built-in StorageManager until MZ StorageManager loads", () => {
+    const listeners = new Map<string, Set<() => void>>();
+    const doc = {
+      addEventListener(type: string, fn: () => void) {
+        const set = listeners.get(type) ?? new Set();
+        set.add(fn);
+        listeners.set(type, set);
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn);
+      },
+    };
+    const nativeStub = makeStorageManagerStub();
+    const targetGlobal: Record<string, unknown> = {
+      document: doc,
+      StorageManager: nativeStub,
+      fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }),
+    };
+
+    applyStoragePatch({ gameId: "mz_game_0001", engine: "mz" }, targetGlobal);
+    expect(nativeStub.saveZip).toBeUndefined();
+
+    const mzStub = makeStorageManagerStub(MZ_METHODS);
+    targetGlobal.StorageManager = mzStub;
+    for (const fn of [...(listeners.get("load") ?? [])]) {
+      fn();
+    }
+    expect((mzStub as Record<string, () => unknown>).isLocalMode?.()).toBe(
+      false,
+    );
   });
 });
