@@ -144,7 +144,7 @@
       "verifier_symbols": {
         "packages::host::src::http::app.test::host_http_access_control::exposes_loopback_only_get_api_discovery_without_embedding_pin_or_cookie_in_qr_urls_r0011_1_r0011_2": {
           "file": "packages/host/src/http/app.test.ts",
-          "body_hash": "6aa2c149ba32bd9728902076774e288ce2f53d14f421d3e8960aeec0ec46eb91"
+          "body_hash": "36615a55b9b52f39346c3c131c0d50a4452ac90bd30f9855feb9293f6cdb9a7a"
         }
       }
     },
@@ -244,7 +244,7 @@
         },
         "packages::host::src::discovery::discovery.test::host_discovery_url_builder_and_qr_encoder_r0011_1::normalizes_hostnames_into_valid_local_bonjour_names": {
           "file": "packages/host/src/discovery/discovery.test.ts",
-          "body_hash": "f1de7844c314eaf07c57f3d18696d8f06859c07a75d4c27123d9f40903a4a762"
+          "body_hash": "beffc38e087e2de00f4e70e6b76b27456876c1a9560a711651ed5754a70e6f44"
         }
       }
     },

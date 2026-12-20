@@ -14,7 +14,9 @@ describe("host discovery URL builder and QR encoder (R0011-1)", () => {
     );
     expect(normalizeBonjourHost("---!!!---")).toBe("playhost.local");
     expect(normalizeBonjourHost("")).toBe("playhost.local");
-    expect(normalizeBonjourHost("a".repeat(80))).toBe(`${"a".repeat(63)}.local`);
+    expect(normalizeBonjourHost("a".repeat(80))).toBe(
+      `${"a".repeat(63)}.local`,
+    );
   });
 
   test("builds bare root Bonjour and IPv4 URLs for default port 80 and custom ports", () => {

@@ -20,7 +20,7 @@ rule:
         field: arguments
         has:
           kind: string
-          regex: "^['\"]/api/discovery['\"]$"
+          regex: '^[''"]/api/discovery[''"]$'
     - not:
         has:
           field: arguments

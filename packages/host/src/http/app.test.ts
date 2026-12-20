@@ -1090,9 +1090,13 @@ describe("host HTTP access control", () => {
     // Unauthenticated non-loopback -> 401.
     expect(
       (
-        await app.request("http://demo-mac.local:4567/api/discovery", undefined, {
-          remoteAddress: "192.168.10.50",
-        })
+        await app.request(
+          "http://demo-mac.local:4567/api/discovery",
+          undefined,
+          {
+            remoteAddress: "192.168.10.50",
+          },
+        )
       ).status,
     ).toBe(401);
 

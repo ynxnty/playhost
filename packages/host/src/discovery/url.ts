@@ -46,7 +46,9 @@ function assertBareRootUrl(url: URL): string {
 }
 
 function buildOriginRootUrl(host: string, port: number): string {
-  const url = new URL(port === 80 ? `http://${host}/` : `http://${host}:${port}/`);
+  const url = new URL(
+    port === 80 ? `http://${host}/` : `http://${host}:${port}/`,
+  );
   return assertBareRootUrl(url);
 }
 
@@ -73,11 +75,7 @@ export function normalizeBonjourHost(rawHostName: string): string {
 export function buildHostDiscoveryUrls(
   input: DiscoveryUrlsInput,
 ): DiscoveryUrls {
-  if (
-    !Number.isInteger(input.port) ||
-    input.port < 1 ||
-    input.port > 65535
-  ) {
+  if (!Number.isInteger(input.port) || input.port < 1 || input.port > 65535) {
     throw new RangeError(`Invalid discovery port: ${input.port}`);
   }
 
