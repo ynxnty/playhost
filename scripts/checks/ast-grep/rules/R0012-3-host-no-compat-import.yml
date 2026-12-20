@@ -1,0 +1,37 @@
+id: R0012-3-host-no-compat-import
+language: TypeScript
+severity: error
+message: "R0012-3: Host code must not import packages/compat source or dist artifacts"
+files:
+  - "packages/host/src/**/*.ts"
+rule:
+  any:
+    - all:
+        - any:
+            - kind: import_statement
+            - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: "(@playhost/compat|packages/compat|\\.\\./compat(/|$|['\"]))"
+    - all:
+        - kind: call_expression
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+            - has:
+                field: function
+                kind: member_expression
+                regex: "^import\\.meta\\.require$"
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                - kind: template_string
+              regex: "(@playhost/compat|packages/compat|\\.\\./compat(/|$|['\"`]))"

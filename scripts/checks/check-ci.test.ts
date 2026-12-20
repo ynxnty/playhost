@@ -216,5 +216,47 @@ jobs:
       badResult.errors.some((e) => e.includes("/usr/bin/node multiline.js")),
     ).toBe(true);
     expect(badResult.errors.some((e) => e.includes("corepack"))).toBe(true);
+
+    const sneakyNode = createWorkflow(`name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  ael:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+      - run: ael check --strict $(node evil.js)
+      - run: node evil.js --tag=playwright
+      - run: echo "bun run check:static"
+      - run: bun run test:e2e
+`);
+    const sneakyResult = checkCiWorkflow({ workflowPath: sneakyNode });
+    expect(
+      sneakyResult.errors.some((e) => e.includes("command substitution")),
+    ).toBe(true);
+    expect(
+      sneakyResult.errors.some((e) => e.includes("--tag=playwright")),
+    ).toBe(true);
+    expect(
+      sneakyResult.errors.some((e) => e.includes("bun run check:static")),
+    ).toBe(true);
+
+    const setupNodeNoE2e = createWorkflow(`name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  ael:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+      - run: ael check --strict
+      - run: bun run check:static
+`);
+    const noE2eResult = checkCiWorkflow({ workflowPath: setupNodeNoE2e });
+    expect(noE2eResult.errors.some((e) => e.includes("setup-node"))).toBe(true);
   });
 });

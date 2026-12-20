@@ -162,12 +162,25 @@ function splitChainedCommands(command: string): string[] {
     .filter((s) => s.length > 0);
 }
 
-function isAllowedPlaywrightSegment(segment: string): boolean {
+function isAllowedPlaywrightCommand(segment: string): boolean {
   const lower = segment.toLowerCase();
-  if (/^(?:bun\s+run\s+test:e2e|ael\s+(?:check|diff))\b/.test(lower)) {
+  if (/^bun\s+run\s+test:e2e(?:\s|$)/.test(lower)) {
     return true;
   }
-  return /(?:^|\/)(?:node|npx)\s+.*playwright/.test(lower);
+  return /^(?:\S*\/)?(?:node\s+\.\/node_modules\/@playwright\/test\/cli\.js|npx\s+(?:--yes\s+)?playwright)(?:\s|$)/.test(
+    lower,
+  );
+}
+
+function extractSubshellExpressions(command: string): string[] {
+  const exprs: string[] = [];
+  for (const match of command.matchAll(/\$\(([^)]+)\)|`([^`]+)`/g)) {
+    const inner = match[1] ?? match[2];
+    if (inner) {
+      exprs.push(inner.trim());
+    }
+  }
+  return exprs;
 }
 
 function checkNodeUsageInWorkflow(content: string, label: string): string[] {
@@ -190,8 +203,15 @@ function checkNodeUsageInWorkflow(content: string, label: string): string[] {
     }
 
     for (const command of extractRunCommandsFromJob(body)) {
+      for (const sub of extractSubshellExpressions(command)) {
+        if (nodeExecPattern.test(sub)) {
+          errors.push(
+            `[R0012-4] ${label} job "${jobName}" invokes Node tooling inside command substitution: ${sub}`,
+          );
+        }
+      }
       for (const segment of splitChainedCommands(command)) {
-        if (isAllowedPlaywrightSegment(segment)) {
+        if (isAllowedPlaywrightCommand(segment)) {
           jobRunsPlaywright = true;
           continue;
         }
@@ -249,25 +269,33 @@ export function checkCiWorkflow(options: {
         "[R0009-2] The job running `ael check` must not set continue-on-error: true",
       );
     }
-    const checkCmd = aelJob.commands.find((cmd) => /\bael\s+check\b/.test(cmd));
-    if (checkCmd && !/--strict\b/.test(checkCmd)) {
+    const checkCmds = aelJob.commands.filter((cmd) =>
+      /\bael\s+check\b/.test(cmd),
+    );
+    if (checkCmds.some((cmd) => !/--strict\b/.test(cmd))) {
       errors.push("[R0009-2] CI `ael check` command must pass `--strict`");
     }
-    if (
-      aelJob.commands.some((cmd) =>
-        /\b(ael\s+check|check:static|test:e2e)\b[^\n]*\|\|\s*true\b/.test(cmd),
-      )
-    ) {
+    const swallowPattern =
+      /\b(ael\s+(?:check|diff)|check:static|test:e2e)\b[^\n]*(?:\|\|\s*(?:true|:|exit\s+0)|;\s*true)\b/;
+    if (aelJob.commands.some((cmd) => swallowPattern.test(cmd))) {
       errors.push(
-        "[R0009-2] CI AEL/check/E2E steps must not swallow failures with `|| true`",
+        "[R0009-2] CI AEL/check/E2E steps must not swallow failures with `|| true`, `|| :`, `|| exit 0`, or `; true`",
       );
     }
+    if (aelJob.commands.some((cmd) => /^\s*set\s+\+e\b/.test(cmd))) {
+      errors.push(
+        "[R0009-2] CI AEL job must not disable fail-fast with `set +e`",
+      );
+    }
+    const allSegments = aelJob.commands.flatMap((cmd) =>
+      splitChainedCommands(cmd),
+    );
     if (
-      !aelJob.commands.some((cmd) => /\bbun\s+run\s+check:static\b/.test(cmd))
+      !allSegments.some((seg) => /^bun\s+run\s+check:static(?:\s|$)/.test(seg))
     ) {
       errors.push("[R0009-2] CI workflow must execute `bun run check:static`");
     }
-    if (!aelJob.commands.some((cmd) => /\bbun\s+run\s+test:e2e\b/.test(cmd))) {
+    if (!allSegments.some((seg) => /^bun\s+run\s+test:e2e(?:\s|$)/.test(seg))) {
       errors.push("[R0009-2] CI workflow must execute `bun run test:e2e`");
     }
   }

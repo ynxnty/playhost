@@ -12,7 +12,7 @@
     "test": "bun test scripts/checks packages",
     "test:e2e": "node ./node_modules/@playwright/test/cli.js test",
     "check:ael": "ael check --strict",
-    "check:static": "bun scripts/checks/check-coverage.ts && bun scripts/checks/check-ci.ts && bun scripts/checks/check-packages.ts && bun scripts/checks/check-fixtures.ts && bunx --bun ast-grep scan",
+    "check:static": "bun scripts/checks/check-coverage.ts && bun scripts/checks/check-ci.ts && bun scripts/checks/check-packages.ts && bun scripts/checks/check-fixtures.ts && bun scripts/checks/check-cycles.ts && bunx --bun ast-grep scan",
     "check:all": "bun run check:ael && bun run check:static && bun run build:compat && bun run test && bun run test:e2e"
   },
   "devDependencies": {

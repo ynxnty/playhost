@@ -127,7 +127,7 @@
   "R0009-2": {
     "status": "enforced",
     "check": "ci-workflow",
-    "description": "CI が PR と main への push で AEL.sh を実行する"
+    "description": "CI が PR と main への push で ael check --strict / ael diff / 補完チェック / E2E を実行する"
   },
   "R0009-3": {
     "status": "enforced",
@@ -176,7 +176,7 @@
   },
   "R0012-3": {
     "status": "enforced",
-    "check": "ael:R0012-3",
+    "check": "ael+ast-grep:R0012-3",
     "description": "ホストは互換パッチのコードを実行時に import しない"
   },
   "R0012-4": {
@@ -241,7 +241,7 @@
   },
   "R0014-4": {
     "status": "enforced",
-    "check": "ael:R0014-4",
+    "check": "ael+cycles:R0014-4",
     "description": "host/src の依存は http → ドメインモジュール → runtime の一方通行"
   },
   "R0014-5": {

@@ -7,18 +7,35 @@ files:
 rule:
   any:
     - all:
-        - kind: import_statement
+        - any:
+            - kind: import_statement
+            - kind: export_statement
         - has:
             field: source
             kind: string
-            regex: '^[''"](\.\./|\./)(library|saves|access|delivery|discovery|runtime)/[^''"]+[''"]$'
+            regex: '^[''"](?:\.\./|\./)+(?:src/)?(library|saves|access|delivery|discovery|runtime)/[^''"]+[''"]$'
             not:
-              regex: '^[''"](\.\./|\./)(library|saves|access|delivery|discovery|runtime)/index(\.ts)?[''"]$'
+              regex: '^[''"](?:\.\./|\./)+(?:src/)?(library|saves|access|delivery|discovery|runtime)/index(?:\.ts)?[''"]$'
     - all:
-        - kind: export_statement
+        - kind: call_expression
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+            - has:
+                field: function
+                kind: member_expression
+                regex: "^import\\.meta\\.require$"
         - has:
-            field: source
-            kind: string
-            regex: '^[''"](\.\./|\./)(library|saves|access|delivery|discovery|runtime)/[^''"]+[''"]$'
-            not:
-              regex: '^[''"](\.\./|\./)(library|saves|access|delivery|discovery|runtime)/index(\.ts)?[''"]$'
+            field: arguments
+            has:
+              any:
+                - kind: string
+                - kind: template_string
+              regex: '^[''"`](?:\.\./|\./)+(?:src/)?(library|saves|access|delivery|discovery|runtime)/[^''"`]+[''"`]$'
+              not:
+                regex: '^[''"`](?:\.\./|\./)+(?:src/)?(library|saves|access|delivery|discovery|runtime)/index(?:\.ts)?[''"`]$'
