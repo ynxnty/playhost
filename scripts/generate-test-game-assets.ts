@@ -291,6 +291,7 @@ const PNG_SPECS: ReadonlyArray<{
   { path: "img/system/Balloon.png", width: 384, height: 32, rgb: [80, 80, 80] },
   { path: "img/system/Shadow1.png", width: 48, height: 48, rgb: [0, 0, 0] },
   { path: "img/system/Shadow2.png", width: 64, height: 48, rgb: [0, 0, 0] },
+  { path: "img/system/Loading.png", width: 193, height: 53, rgb: [32, 48, 80] },
   {
     path: "img/system/Damage.png",
     width: 160,
