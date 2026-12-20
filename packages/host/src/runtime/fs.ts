@@ -41,6 +41,25 @@ export function resolveCanonicalPath(targetPath: string): string {
   return expanded;
 }
 
+export function listFiles(dirPath: string): string[] {
+  const canonical = resolveCanonicalPath(dirPath);
+  if (!isDirectory(canonical)) {
+    return [];
+  }
+  return readdirSync(canonical)
+    .filter((name) => isFile(join(canonical, name)))
+    .sort();
+}
+
+export function getFileMtimeIso(filePath: string): string | null {
+  try {
+    const stat = statSync(filePath);
+    return stat.isFile() ? stat.mtime.toISOString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function listSubdirectories(dirPath: string): string[] {
   const canonical = resolveCanonicalPath(dirPath);
   if (!isDirectory(canonical)) {
@@ -242,14 +261,13 @@ export async function readJsonFile<T>(filePath: string): Promise<T | null> {
   return JSON.parse(text) as T;
 }
 
-export async function writeJsonFile(
+export async function writeTextFile(
   filePath: string,
-  value: unknown,
+  content: string,
   options?: { mode?: number },
 ): Promise<void> {
   const parent = dirname(filePath);
   ensureDir(parent);
-  const content = `${JSON.stringify(value, null, 2)}\n`;
   const tempPath = `${filePath}.${randomBytes(6).toString("hex")}.tmp`;
   try {
     await Bun.write(tempPath, content);
@@ -263,4 +281,12 @@ export async function writeJsonFile(
     }
     throw error;
   }
+}
+
+export async function writeJsonFile(
+  filePath: string,
+  value: unknown,
+  options?: { mode?: number },
+): Promise<void> {
+  await writeTextFile(filePath, `${JSON.stringify(value, null, 2)}\n`, options);
 }

@@ -11,8 +11,10 @@ export {
 } from "./data-dir";
 export {
   ensureDir,
+  getFileMtimeIso,
   isDirectory,
   isFile,
+  listFiles,
   listSubdirectories,
   pathExists,
   readBinaryFile,
@@ -22,6 +24,7 @@ export {
   resolveContainedFile,
   watchDirectory,
   writeJsonFile,
+  writeTextFile,
 } from "./fs";
 export {
   type HostRequestEnv,

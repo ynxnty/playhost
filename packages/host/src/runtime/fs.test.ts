@@ -11,6 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   ensureDir,
+  getFileMtimeIso,
+  listFiles,
   listSubdirectories,
   pathExists,
   readBinaryFile,
@@ -19,6 +21,7 @@ import {
   resolveContainedFile,
   watchDirectory,
   writeJsonFile,
+  writeTextFile,
 } from "./fs";
 
 const tempDirs: string[] = [];
@@ -150,5 +153,29 @@ describe("runtime/fs", () => {
       resolveContainedFile(root, "img/titles1/Title.rpgmvp\0.js"),
     ).toBeNull();
     expect(resolveContainedFile(root, "escape-link.txt")).toBeNull();
+  });
+
+  test("writeTextFile, listFiles, and getFileMtimeIso manage regular files atomically", async () => {
+    const base = realpathSync(makeTempDir());
+    const missing = join(base, "missing-dir");
+    expect(listFiles(missing)).toEqual([]);
+    expect(getFileMtimeIso(join(base, "none.sav"))).toBeNull();
+
+    const dir = join(base, "saves");
+    await writeTextFile(join(dir, "file2.sav"), "two");
+    await writeTextFile(join(dir, "file1.sav"), "one");
+    mkdirSync(join(dir, "subdir"), { recursive: true });
+
+    expect(listFiles(dir)).toEqual(["file1.sav", "file2.sav"]);
+    expect(await readTextFile(join(dir, "file1.sav"))).toBe("one");
+
+    await writeTextFile(join(dir, "file1.sav"), "one-updated");
+    expect(await readTextFile(join(dir, "file1.sav"))).toBe("one-updated");
+    expect(listFiles(dir)).toEqual(["file1.sav", "file2.sav"]);
+
+    const mtime = getFileMtimeIso(join(dir, "file1.sav"));
+    expect(mtime).not.toBeNull();
+    expect(Number.isNaN(Date.parse(mtime ?? ""))).toBe(false);
+    expect(getFileMtimeIso(join(dir, "subdir"))).toBeNull();
   });
 });
