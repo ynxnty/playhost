@@ -148,7 +148,7 @@ export function checkFixtures(options: { rootDir: string }): CheckResult {
   return {
     errors,
     warnings: [],
-    summary: `Fixture hygiene check: verified R0009-3 and R0009-4 under ${rootDir}`,
+    summary: `Fixture hygiene check: verified R0006-2, R0009-3, and R0009-4 under ${rootDir}`,
   };
 }
 

@@ -269,6 +269,21 @@ test.describe("Game Patch 4-operation recovery E2E (Issue #11)", () => {
       ),
     ).toBe(originalReplacePlugin);
 
+    // 5. Non-loopback (LAN player device) UI hides both host-panel and game-patch-manager.
+    await page.route("**/api/access/status", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ authenticated: true, isLoopback: false }),
+      });
+    });
+    await page.goto(`${host.info.url}/`);
+    await expect(page.locator('[data-testid="library-page"]')).toBeVisible();
+    await expect(page.locator('[data-testid="host-panel"]')).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="game-patch-manager"]'),
+    ).toHaveCount(0);
+
     await ctx.close();
   });
 });
