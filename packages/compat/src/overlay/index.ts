@@ -84,8 +84,24 @@ interface OverlayState {
   mounted: boolean;
 }
 
+const HOST_LAYOUT_DECLARATIONS = [
+  "position: fixed !important;",
+  "inset: 0 !important;",
+  "width: 100% !important;",
+  "height: 100% !important;",
+  "pointer-events: none !important;",
+  "z-index: 2147483647 !important;",
+  "margin: 0 !important;",
+  "padding: 0 !important;",
+  "border: 0 !important;",
+  "background: transparent !important;",
+].join(" ");
+
 const OVERLAY_CSS = [
-  ":host { all: initial; }",
+  // Declare host positioning/z-index inside CSS with !important rather than inline
+  // style.zIndex so RPG Maker MV/MZ's Graphics._modifyExistingElements() cannot zero it.
+  `:host { all: initial; ${HOST_LAYOUT_DECLARATIONS} }`,
+  `#${OVERLAY_HOST_ID} { ${HOST_LAYOUT_DECLARATIONS} }`,
   ".ph-anchor {",
   "  position: fixed;",
   "  top: max(12px, env(safe-area-inset-top));",
@@ -205,8 +221,6 @@ function mountOverlay(
   const host = doc.createElement("div");
   host.id = OVERLAY_HOST_ID;
   host.setAttribute("data-playhost-overlay", "true");
-  host.style.cssText =
-    "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2147483647;margin:0;padding:0;border:0;background:transparent;";
 
   const root: OverlayShadowRootLike | OverlayElementLike =
     typeof host.attachShadow === "function"

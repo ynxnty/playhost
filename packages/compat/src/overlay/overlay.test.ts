@@ -29,7 +29,10 @@ interface FakeNode extends OverlayElementLike {
   shadowRoot: FakeShadowRoot | null;
   blurredCount: number;
   findByAttr(key: string, value: string): FakeNode | undefined;
-  dispatch(type: string, extra?: { key?: string }): {
+  dispatch(
+    type: string,
+    extra?: { key?: string },
+  ): {
     propagationStopped: boolean;
     defaultPrevented: boolean;
   };
@@ -263,8 +266,15 @@ describe("compat/overlay", () => {
 
     const host = env.doc.getElementById(OVERLAY_HOST_ID) as FakeNode | null;
     expect(host).not.toBeNull();
-    expect(host?.style.cssText).toContain("pointer-events:none");
+    // Must not rely on inline z-index because MV/MZ Graphics._modifyExistingElements() zeroes it.
+    expect(host?.style.cssText).toBe("");
     expect(host?.shadowRoot?.mode).toBe("open");
+
+    const styleNode = host?.shadowRoot?.children.find(
+      (child) => child.tagName === "STYLE",
+    );
+    expect(styleNode?.textContent).toContain("pointer-events: none !important");
+    expect(styleNode?.textContent).toContain("z-index: 2147483647 !important");
 
     const toggle = host?.shadowRoot?.findByAttr(
       "data-playhost-action",
