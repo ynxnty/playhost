@@ -16,12 +16,25 @@ const MEDIA_EXTENSIONS = new Set([
   ".jpeg",
   ".gif",
   ".webp",
+  ".bmp",
+  ".svg",
+  ".avif",
+  ".ico",
   ".ogg",
   ".m4a",
   ".mp3",
   ".wav",
+  ".flac",
+  ".aac",
+  ".opus",
+  ".mid",
+  ".midi",
   ".webm",
   ".mp4",
+  ".ttf",
+  ".otf",
+  ".woff",
+  ".woff2",
   ".rpgmvp",
   ".rpgmvo",
   ".rpgmvm",
@@ -352,7 +365,10 @@ function collectMediaFiles(rootDir: string): string[] {
       }
       const lower = entry.name.toLowerCase();
       const dotIdx = lower.lastIndexOf(".");
-      if (dotIdx !== -1 && MEDIA_EXTENSIONS.has(lower.slice(dotIdx))) {
+      if (
+        entry.isSymbolicLink() ||
+        (dotIdx !== -1 && MEDIA_EXTENSIONS.has(lower.slice(dotIdx)))
+      ) {
         results.push(relative(rootDir, fullPath).replace(/\\/g, "/"));
       }
     }

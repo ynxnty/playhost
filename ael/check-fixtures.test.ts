@@ -83,4 +83,31 @@ describe("checkFixtures (R0009-3, R0009-4)", () => {
       ),
     ).toBe(true);
   });
+
+  test("catches extra MV core scripts, font files, symlinks, and fixtures/dist", () => {
+    const root = createRepoFixture();
+    mkdirSync(join(root, "fixtures", "dist"), { recursive: true });
+    writeFileSync(
+      join(root, "fixtures", "dist", "rpg_objects.js"),
+      "// stray",
+      "utf8",
+    );
+    mkdirSync(join(root, "fixtures", "mv-test-game", "fonts"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(root, "fixtures", "mv-test-game", "fonts", "leak.ttf"),
+      new Uint8Array([0, 1, 2]),
+    );
+    const { symlinkSync } = require("node:fs") as typeof import("node:fs");
+    symlinkSync(
+      "/nonexistent/rmmz_core.js",
+      join(root, "fixtures", "mv-test-game", "rmmz_core.js"),
+    );
+
+    const result = checkFixtures({ rootDir: root });
+    expect(result.errors.some((e) => e.includes("rpg_objects.js"))).toBe(true);
+    expect(result.errors.some((e) => e.includes("leak.ttf"))).toBe(true);
+    expect(result.errors.some((e) => e.includes("rmmz_core.js"))).toBe(true);
+  });
 });

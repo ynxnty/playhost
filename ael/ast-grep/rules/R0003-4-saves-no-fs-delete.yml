@@ -9,6 +9,8 @@ ignores:
 rule:
   any:
     - kind: identifier
-      regex: "^(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync|deleteSave|removeSave|clearSaves)$"
+      regex: "^(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync|truncate|truncateSync|delete|remove|clear|purge|erase|deleteSave|removeSave|deleteSlot|removeSlot|clearSlot|clearSaves|deleteFile|removeFile)$"
     - kind: property_identifier
-      regex: "^(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync|deleteSave|removeSave|clearSaves)$"
+      regex: "^(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync|truncate|truncateSync|delete|remove|clear|purge|erase|deleteSave|removeSave|deleteSlot|removeSlot|clearSlot|clearSaves|deleteFile|removeFile)$"
+    - kind: string
+      regex: "^(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync|truncate|truncateSync)$"

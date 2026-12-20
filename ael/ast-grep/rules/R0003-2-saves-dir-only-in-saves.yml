@@ -1,12 +1,13 @@
 id: R0003-2-saves-dir-only-in-saves
 language: TypeScript
 severity: error
-message: "R0003-2: resolveGameSavesDir may only be referenced inside packages/host/src/saves/ or runtime/"
+message: "R0003-2: save directory path resolution may only be referenced inside packages/host/src/saves/ or runtime/data-dir.ts"
 files:
   - "packages/host/src/**/*.ts"
 ignores:
   - "packages/host/src/saves/**"
-  - "packages/host/src/runtime/**"
+  - "packages/host/src/runtime/data-dir.ts"
+  - "packages/host/src/runtime/index.ts"
   - "packages/host/src/**/*.test.ts"
 rule:
   any:
@@ -14,3 +15,13 @@ rule:
       regex: "^resolveGameSavesDir$"
     - kind: property_identifier
       regex: "^resolveGameSavesDir$"
+    - all:
+        - kind: call_expression
+        - has:
+            field: function
+            regex: "(^join$|\\.join$)"
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: '^[''"]saves[''"]$'

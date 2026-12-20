@@ -112,43 +112,88 @@ function findJobBlockRunningAel(jobsSection: string): string | null {
   return null;
 }
 
-function isAllowedPlaywrightRunCommand(command: string): boolean {
-  const lower = command.toLowerCase();
-  return (
-    lower.includes("playwright") ||
-    /(?:^|\s)(?:\.\/)?AEL\.sh(?:\s|$)/i.test(command)
-  );
+function extractRunCommandsFromJob(jobBody: string): string[] {
+  const lines = jobBody.split(/\r?\n/);
+  const commands: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const rawLine = lines[i] ?? "";
+    const match = rawLine.match(/^(\s*)(?:-\s*)?run:\s*(.*)$/);
+    if (!match) continue;
+    const baseIndent = (match[1] ?? "").length;
+    const rest = stripComment(match[2] ?? "");
+    if (
+      rest === "|" ||
+      rest === "|-" ||
+      rest === "|+" ||
+      rest === ">" ||
+      rest === ">-" ||
+      rest === ">+"
+    ) {
+      const blockLines: string[] = [];
+      for (let j = i + 1; j < lines.length; j += 1) {
+        const nextLine = lines[j] ?? "";
+        if (nextLine.trim() === "") continue;
+        const nextIndent = nextLine.match(/^(\s*)/)?.[1]?.length ?? 0;
+        if (nextIndent <= baseIndent) {
+          break;
+        }
+        blockLines.push(stripComment(nextLine));
+        i = j;
+      }
+      commands.push(...blockLines);
+    } else if (rest.length > 0) {
+      commands.push(rest);
+    }
+  }
+  return commands;
+}
+
+function splitChainedCommands(command: string): string[] {
+  const unquoted = command.replace(/^["']|["']$/g, "").trim();
+  return unquoted
+    .split(/\s*(?:&&|\|\||;|\|)\s*/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
+
+function isAllowedPlaywrightSegment(segment: string): boolean {
+  const lower = segment.toLowerCase();
+  if (/^(?:\.\/)?ael\.sh(?:\s|$)/.test(lower)) {
+    return true;
+  }
+  return /(?:^|\/)(?:node|npx)\s+.*playwright/.test(lower);
 }
 
 function checkNodeUsageInWorkflow(content: string, label: string): string[] {
   const errors: string[] = [];
   const jobsSection = extractTopLevelSection(content, "jobs");
-  const nodeRunPattern = /(?:^|[\s;&|])(node|npm|npx|yarn|pnpm)(?:\s|$)/;
+  const nodeExecPattern =
+    /(?:^|[\s/])(node|npm|npx|yarn|pnpm|corepack)(?:\s|$)/;
 
   for (const jobName of findJobNames(jobsSection)) {
     const body = extractIndentedSubBlock(jobsSection, 2, jobName);
     if (!body) continue;
 
-    const lines = body.split(/\r?\n/);
     let jobUsesSetupNode = false;
     let jobRunsPlaywright = false;
 
-    for (const rawLine of lines) {
-      const line = stripComment(rawLine);
-      if (line.includes("actions/setup-node")) {
+    for (const rawLine of body.split(/\r?\n/)) {
+      if (stripComment(rawLine).includes("actions/setup-node")) {
         jobUsesSetupNode = true;
       }
-      const runMatch = line.match(/^(?:-\s*)?run:\s*(.+)$/);
-      if (!runMatch?.[1]) continue;
-      const command = runMatch[1].trim();
-      if (isAllowedPlaywrightRunCommand(command)) {
-        jobRunsPlaywright = true;
-        continue;
-      }
-      if (nodeRunPattern.test(command)) {
-        errors.push(
-          `[R0012-4] ${label} job "${jobName}" invokes Node tooling outside Playwright: ${command}`,
-        );
+    }
+
+    for (const command of extractRunCommandsFromJob(body)) {
+      for (const segment of splitChainedCommands(command)) {
+        if (isAllowedPlaywrightSegment(segment)) {
+          jobRunsPlaywright = true;
+          continue;
+        }
+        if (nodeExecPattern.test(segment)) {
+          errors.push(
+            `[R0012-4] ${label} job "${jobName}" invokes Node tooling outside Playwright: ${segment}`,
+          );
+        }
       }
     }
 

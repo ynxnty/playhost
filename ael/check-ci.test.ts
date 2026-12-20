@@ -187,5 +187,32 @@ jobs:
     expect(badResult.errors.some((e) => e.includes("npm test"))).toBe(true);
     expect(badResult.errors.some((e) => e.includes("npx tsc"))).toBe(true);
     expect(badResult.errors.some((e) => e.includes("setup-node"))).toBe(true);
+
+    const bypassAttempts = createWorkflow(`name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  ael:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./AEL.sh && node evil.js
+      - run: "node quoted.js"
+      - run: |
+          /usr/bin/node multiline.js
+          corepack enable
+`);
+    const bypassResult = checkCiWorkflow({ workflowPath: bypassAttempts });
+    expect(bypassResult.errors.some((e) => e.includes("node evil.js"))).toBe(
+      true,
+    );
+    expect(bypassResult.errors.some((e) => e.includes("node quoted.js"))).toBe(
+      true,
+    );
+    expect(
+      bypassResult.errors.some((e) => e.includes("/usr/bin/node multiline.js")),
+    ).toBe(true);
+    expect(bypassResult.errors.some((e) => e.includes("corepack"))).toBe(true);
   });
 });

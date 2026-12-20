@@ -11,7 +11,6 @@ export interface CheckResult {
 const IGNORED_DIRS = new Set([
   ".git",
   "node_modules",
-  "dist",
   "test-results",
   "playwright-report",
 ]);
@@ -26,27 +25,53 @@ const FORBIDDEN_GAME_DATA_EXTENSIONS = new Set([
   ".m4a_",
   ".rpgsave",
   ".rmmzsave",
+  ".rpgproject",
+  ".rmmzproject",
 ]);
 const FORBIDDEN_GAME_DATA_FILENAMES = new Set([
   "rpg_core.js",
   "rpg_managers.js",
+  "rpg_objects.js",
+  "rpg_scenes.js",
+  "rpg_sprites.js",
+  "rpg_windows.js",
   "system.json",
-  "map001.json",
+  "actors.json",
+  "classes.json",
+  "skills.json",
+  "items.json",
+  "weapons.json",
+  "armors.json",
+  "enemies.json",
+  "troops.json",
+  "states.json",
+  "animations.json",
+  "tilesets.json",
+  "commonevents.json",
+  "mapinfos.json",
 ]);
+const FORBIDDEN_MAP_JSON_PATTERN = /^map\d{3}\.json$/i;
+
+function isIgnoredDir(relPath: string, name: string): boolean {
+  if (IGNORED_DIRS.has(name)) {
+    return true;
+  }
+  return /^packages\/[^/]+\/dist$/.test(relPath);
+}
 
 function walkFiles(rootDir: string, currentDir: string, out: string[]): void {
   for (const entry of readdirSync(currentDir, { withFileTypes: true })) {
+    const fullPath = join(currentDir, entry.name);
+    const relPath = relative(rootDir, fullPath).replace(/\\/g, "/");
     if (entry.isDirectory()) {
-      if (IGNORED_DIRS.has(entry.name)) {
+      if (isIgnoredDir(relPath, entry.name)) {
         continue;
       }
-      walkFiles(rootDir, join(currentDir, entry.name), out);
+      walkFiles(rootDir, fullPath, out);
       continue;
     }
-    if (entry.isFile()) {
-      out.push(
-        relative(rootDir, join(currentDir, entry.name)).replace(/\\/g, "/"),
-      );
+    if (entry.isFile() || entry.isSymbolicLink()) {
+      out.push(relPath);
     }
   }
 }
@@ -77,7 +102,8 @@ export function checkFixtures(options: { rootDir: string }): CheckResult {
 
     if (
       FORBIDDEN_GAME_DATA_EXTENSIONS.has(ext) ||
-      FORBIDDEN_GAME_DATA_FILENAMES.has(lowerBase)
+      FORBIDDEN_GAME_DATA_FILENAMES.has(lowerBase) ||
+      FORBIDDEN_MAP_JSON_PATTERN.test(lowerBase)
     ) {
       errors.push(
         `[R0009-3] Game data file found outside fixtures/mv-test-game/: ${relPath}`,

@@ -7,16 +7,41 @@ files:
 ignores:
   - "packages/host/src/http/**/*.test.ts"
 rule:
-  kind: call_expression
-  has:
-    field: function
-    kind: member_expression
-    has:
-      field: property
-      regex: "^delete$"
-  all:
-    - has:
-        field: arguments
-        has:
-          kind: string
-          regex: "/saves"
+  any:
+    - all:
+        - kind: call_expression
+        - has:
+            field: function
+            kind: member_expression
+            has:
+              field: property
+              regex: "^delete$"
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                  regex: "/saves"
+                - kind: template_string
+                  regex: "/saves"
+    - all:
+        - kind: call_expression
+        - has:
+            field: function
+            kind: member_expression
+            has:
+              field: property
+              regex: "^on$"
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: '(?i)^[''''"]?DELETE[''''"]?$'
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                  regex: "/saves"
+                - kind: template_string
+                  regex: "/saves"
