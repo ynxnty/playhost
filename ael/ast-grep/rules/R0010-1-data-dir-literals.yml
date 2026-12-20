@@ -1,0 +1,25 @@
+id: R0010-1-data-dir-literals-ts
+language: TypeScript
+severity: error
+message: "R0010-1: Path literals containing 'Application Support' or 'PlayHost' may only appear in packages/host/src/runtime/data-dir.ts"
+files:
+  - "packages/**/*.ts"
+ignores:
+  - "packages/host/src/runtime/data-dir.ts"
+rule:
+  any:
+    - kind: string
+    - kind: template_string
+  regex: "(Application Support|PlayHost)"
+---
+id: R0010-1-data-dir-literals-tsx
+language: Tsx
+severity: error
+message: "R0010-1: Path literals containing 'Application Support' or 'PlayHost' may only appear in packages/host/src/runtime/data-dir.ts"
+files:
+  - "packages/**/*.tsx"
+rule:
+  any:
+    - kind: string
+    - kind: template_string
+  regex: "(Application Support|PlayHost)"
