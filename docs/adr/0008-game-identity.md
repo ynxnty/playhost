@@ -21,7 +21,13 @@ date: 2026-12-20
 ## 指紋
 
 - 指紋は、ゲームフォルダが移動したり行方不明になったりしたときに、既存のゲーム ID へ付け直す**候補を見つけるためだけ**に使う。ゲーム ID そのものではない。
-- 指紋の材料は `System.json` から取る。少なくともゲームのタイトルを含める。MV/MZ でどの値を使うか（例：タイトル、`versionId`、暗号鍵の有無）は実装時に決める。
+- 指紋の材料は `System.json` から取る。少なくともゲームのタイトルを含める。MV/MZ では次の6項目を使う（暗号鍵の値そのものは指紋に含めない）：
+  - `engine`（`"mv"` または `"mz"`）
+  - `gameTitle`（`System.json` の `gameTitle` を前後トリムした文字列）
+  - `versionId`（`System.json` の `versionId`。数値があればその値、なければ `null`）
+  - `hasEncryptedImages`（`Boolean(System.json.hasEncryptedImages)`）
+  - `hasEncryptedAudio`（`Boolean(System.json.hasEncryptedAudio)`）
+  - `hasEncryptionKey`（`System.json.encryptionKey` が非空文字列かどうかの真偽値）
 - 指紋が一致しても、自動で付け直してよいのは**行方不明のゲームが1本だけ一致した場合に限る**。候補が複数ある場合と、行方不明でないゲームと一致した場合は、利用者に確認する。
 
 ## 結果
