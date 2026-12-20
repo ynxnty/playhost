@@ -106,7 +106,7 @@ function basename(input: string, suffix?: string): string {
   }
   const idx = trimmed.lastIndexOf("/");
   const base = idx === -1 ? trimmed : trimmed.slice(idx + 1);
-  if (suffix && base.endsWith(suffix) && base.length >= suffix.length) {
+  if (suffix && base.endsWith(suffix) && base.length > suffix.length) {
     return base.slice(0, base.length - suffix.length);
   }
   return base;

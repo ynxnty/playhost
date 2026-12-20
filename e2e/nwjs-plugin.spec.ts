@@ -151,7 +151,9 @@ test.describe("compat/nwjs plugin compatibility E2E (Issue #5)", () => {
   var base = path.dirname(process.mainModule.filename);
   var systemPath = path.join(base, "data", "System.json");
   var systemExists = fs.existsSync(systemPath);
-  var systemTitle = systemExists ? JSON.parse(fs.readFileSync(systemPath, "utf8")).gameTitle : null;
+  var systemRaw = systemExists ? fs.readFileSync(systemPath, "utf8") : "";
+  var systemTitle = systemExists ? JSON.parse(systemRaw).gameTitle : null;
+  var systemSize = systemExists ? fs.statSync(systemPath).size : 0;
   var missingExists = fs.existsSync(path.join(base, "data", "NoSuchFile.json"));
 
   fs.mkdirSync("/game/session-tmp", { recursive: true });
@@ -169,6 +171,7 @@ test.describe("compat/nwjs plugin compatibility E2E (Issue #5)", () => {
   window.__FS_PLUGIN_RESULT__ = {
     systemExists: systemExists,
     systemTitle: systemTitle,
+    systemSize: systemSize,
     missingExists: missingExists,
     virtualWriteRead: virtualWriteRead,
     nwWindowPresent: Boolean(gui && gui.Window && gui.Window.get()),
@@ -225,18 +228,17 @@ test.describe("compat/nwjs plugin compatibility E2E (Issue #5)", () => {
 
     expect(errors).toEqual([]);
 
-    const pluginResult = await page.evaluate(() => {
+    const pluginResult = (await page.evaluate(() => {
       return (globalThis as unknown as Record<string, unknown>)
         .__FS_PLUGIN_RESULT__;
-    });
-    expect(pluginResult).toEqual({
-      systemExists: true,
-      systemTitle: "PlayHost MV Test Game",
-      missingExists: false,
-      virtualWriteRead: "ok",
-      nwWindowPresent: true,
-      unsupportedThrew: true,
-    });
+    })) as Record<string, unknown>;
+    expect(pluginResult.systemExists).toBe(true);
+    expect(pluginResult.systemTitle).toBe("PlayHost MV Test Game");
+    expect(Number(pluginResult.systemSize)).toBeGreaterThan(100);
+    expect(pluginResult.missingExists).toBe(false);
+    expect(pluginResult.virtualWriteRead).toBe("ok");
+    expect(pluginResult.nwWindowPresent).toBe(true);
+    expect(pluginResult.unsupportedThrew).toBe(true);
 
     // Even with Utils.isNwjs() === true, saves still go to the host and never touch browser storage or game folder.
     const check = await page.evaluate(async () => {

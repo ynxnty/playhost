@@ -151,6 +151,111 @@ describe("compat/nwjs MV replacements", () => {
     // Unsupported modules throw explicit guidance for Game Patch.
     expect(() => vRequire("child_process")).toThrow(/Game Patch/);
     expect(() => vRequire("crypto")).toThrow(/Unsupported module/);
+
+    // MV does not expose fs.promises or fs/promises.
+    expect((fs as Record<string, unknown>).promises).toBeUndefined();
+    expect(() => vRequire("fs/promises")).toThrow(/Unsupported module/);
+  });
+
+  test("enforces path containment, POSIX errors, encodings, copy-on-write append, and nested directory rename", () => {
+    const requests: string[] = [];
+    const assets = new Map<string, { status: number; body: string }>([
+      ["/games/mv_02/data/base.txt", { status: 200, body: "AB" }],
+      ["/games/mv_02/data/err500.txt", { status: 500, body: "boom" }],
+    ]);
+
+    class MockXhr {
+      method = "";
+      url = "";
+      status = 404;
+      responseText = "";
+      open(method: string, url: string) {
+        this.method = method;
+        this.url = url;
+        requests.push(`${method} ${url}`);
+      }
+      overrideMimeType() {}
+      getResponseHeader() {
+        return null;
+      }
+      send() {
+        const entry = assets.get(this.url);
+        if (!entry) {
+          this.status = 404;
+          this.responseText = "";
+          return;
+        }
+        this.status = entry.status;
+        this.responseText = this.method === "HEAD" ? "" : entry.body;
+      }
+    }
+
+    const targetGlobal: Record<string, unknown> = { XMLHttpRequest: MockXhr };
+    applyNwjsPatch({ gameId: "mv_02", engine: "mv" }, targetGlobal);
+    const vRequire = targetGlobal.require as VirtualRequire;
+    const fs = vRequire("fs") as {
+      constants: { F_OK: number; R_OK: number };
+      existsSync: (p: string) => boolean;
+      accessSync: (p: string) => void;
+      readFileSync: (
+        p: string,
+        enc?: string | { encoding: string },
+      ) => string | Uint8Array;
+      writeFileSync: (p: string, d: string) => void;
+      appendFileSync: (p: string, d: string) => void;
+      mkdirSync: (p: string, opts?: { recursive?: boolean }) => void;
+      readdirSync: (p: string) => string[];
+      renameSync: (a: string, b: string) => void;
+      unlinkSync: (p: string) => void;
+      rmdirSync: (p: string) => void;
+      statSync: (p: string) => unknown;
+    };
+    const p = vRequire("path") as {
+      basename: (s: string, suf?: string) => string;
+    };
+
+    expect(p.basename("foo", "foo")).toBe("foo");
+    expect(fs.constants.F_OK).toBe(0);
+    expect(fs.constants.R_OK).toBe(4);
+
+    // Traversal and prefix bypasses never hit HTTP.
+    expect(fs.existsSync("/game/../../etc/passwd")).toBe(false);
+    expect(fs.existsSync("..\\..\\etc\\passwd")).toBe(false);
+    expect(fs.existsSync("/game2/secret")).toBe(false);
+    expect(requests.length).toBe(0);
+    expect(() => fs.writeFileSync("/etc/passwd", "x")).toThrow(/EACCES/);
+
+    // Non-UTF-8 encodings return accurate decoded strings.
+    expect(fs.readFileSync("data/base.txt", { encoding: "base64" })).toBe(
+      "QUI=",
+    );
+    expect(fs.readFileSync("data/base.txt", "hex")).toBe("4142");
+    expect(fs.readFileSync("data/base.txt", "latin1")).toBe("AB");
+    expect(() => fs.accessSync("data/err500.txt")).toThrow(/EIO/);
+    expect(() => fs.statSync("data/err500.txt")).toThrow(/EIO/);
+
+    // Copy-on-write append preserves original HTTP asset bytes.
+    fs.appendFileSync("data/base.txt", "CD");
+    expect(fs.readFileSync("data/base.txt", "utf8")).toBe("ABCD");
+
+    // Nested directory rename moves children; non-empty rmdir throws ENOTEMPTY.
+    fs.mkdirSync("/game/dirA/sub", { recursive: true });
+    fs.writeFileSync("/game/dirA/sub/file.txt", "nested");
+    expect(() => fs.rmdirSync("/game/dirA")).toThrow(/ENOTEMPTY/);
+    expect(() => fs.renameSync("/game/dirA", "/game/dirA/child")).toThrow(
+      /EINVAL/,
+    );
+    fs.renameSync("/game/dirA", "/game/dirB");
+    expect(fs.existsSync("/game/dirA/sub/file.txt")).toBe(false);
+    expect(fs.readFileSync("/game/dirB/sub/file.txt", "utf8")).toBe("nested");
+    expect(fs.readdirSync("/game/dirB/sub")).toEqual(["file.txt"]);
+
+    // POSIX file/dir error codes.
+    expect(() => fs.mkdirSync("/game/dirB/sub/file.txt")).toThrow(/EEXIST/);
+    expect(() => fs.readFileSync("/game/dirB")).toThrow(/EISDIR/);
+    expect(() => fs.unlinkSync("/game/dirB")).toThrow(/EISDIR/);
+    expect(() => fs.rmdirSync("/game/dirB/sub/file.txt")).toThrow(/ENOTDIR/);
+    expect(() => fs.rmdirSync("/game")).toThrow(/EPERM/);
   });
 });
 
