@@ -1,0 +1,44 @@
+id: R0014-6-no-fs-outside-runtime
+language: TypeScript
+severity: error
+message: "R0014-6: Filesystem modules (fs / node:fs / fs/promises) may only be imported in packages/host/src/runtime/"
+files:
+  - "packages/host/src/**/*.ts"
+ignores:
+  - "packages/host/src/runtime/**"
+  - "packages/host/src/**/*.test.ts"
+rule:
+  any:
+    - all:
+        - kind: import_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"](node:)?fs(/promises)?[''"]$'
+    - all:
+        - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"](node:)?fs(/promises)?[''"]$'
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+            - has:
+                field: function
+                kind: member_expression
+                regex: "^import\\.meta\\.require$"
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                - kind: template_string
+              regex: '^[''"`](node:)?fs(/promises)?[''"`]$'

@@ -1,0 +1,23 @@
+id: R0010-2-no-prod-data-dir-in-tests-ts
+language: TypeScript
+severity: error
+message: "R0010-2: Tests must not call or reference resolveProductionDataDir directly; use resolveDataDir with an override"
+files:
+  - "packages/**/*.test.ts"
+rule:
+  any:
+    - kind: identifier
+    - kind: property_identifier
+  regex: "^resolveProductionDataDir$"
+---
+id: R0010-2-no-prod-data-dir-in-tests-tsx
+language: Tsx
+severity: error
+message: "R0010-2: Tests must not call or reference resolveProductionDataDir directly; use resolveDataDir with an override"
+files:
+  - "packages/**/*.test.tsx"
+rule:
+  any:
+    - kind: identifier
+    - kind: property_identifier
+  regex: "^resolveProductionDataDir$"

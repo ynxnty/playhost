@@ -1,0 +1,46 @@
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { dirname } from "node:path";
+
+export function pathExists(targetPath: string): boolean {
+  return existsSync(targetPath);
+}
+
+export function ensureDir(dirPath: string): void {
+  mkdirSync(dirPath, { recursive: true });
+}
+
+export async function readTextFile(filePath: string): Promise<string | null> {
+  const file = Bun.file(filePath);
+  if (!(await file.exists())) {
+    return null;
+  }
+  return file.text();
+}
+
+export async function readJsonFile<T>(filePath: string): Promise<T | null> {
+  const text = await readTextFile(filePath);
+  if (text === null) {
+    return null;
+  }
+  return JSON.parse(text) as T;
+}
+
+export async function writeJsonFile(
+  filePath: string,
+  value: unknown,
+): Promise<void> {
+  const parent = dirname(filePath);
+  ensureDir(parent);
+  const content = `${JSON.stringify(value, null, 2)}\n`;
+  const tempPath = `${filePath}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    await Bun.write(tempPath, content);
+    renameSync(tempPath, filePath);
+  } catch (error) {
+    if (existsSync(tempPath)) {
+      rmSync(tempPath, { force: true });
+    }
+    throw error;
+  }
+}

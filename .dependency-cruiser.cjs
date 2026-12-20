@@ -57,6 +57,77 @@ module.exports = {
         dependencyTypesNot: ["type-only"],
       },
     },
+    {
+      name: "R0014-4-host-no-cycles",
+      severity: "error",
+      comment: "R0014-4: host/src must have no circular dependencies",
+      from: {
+        path: "^packages/host/src/",
+      },
+      to: {
+        circular: true,
+      },
+    },
+    {
+      name: "R0014-4-host-runtime-no-upward",
+      severity: "error",
+      comment: "R0014-4: runtime must not depend on http or domain modules",
+      from: {
+        path: "^packages/host/src/runtime/",
+      },
+      to: {
+        path: "^packages/host/src/(http|library|saves|access|delivery|discovery)/",
+      },
+    },
+    {
+      name: "R0014-4-host-domain-no-http",
+      severity: "error",
+      comment: "R0014-4: domain modules must not depend on http",
+      from: {
+        path: "^packages/host/src/(library|saves|access|delivery|discovery)/",
+      },
+      to: {
+        path: "^packages/host/src/http/",
+      },
+    },
+    {
+      name: "R0014-5-host-module-public-api",
+      severity: "error",
+      comment:
+        "R0014-5: cross-module imports in host/src must go through index.ts",
+      from: {
+        path: "^packages/host/src/([^/]+)/",
+      },
+      to: {
+        path: "^packages/host/src/(library|saves|access|delivery|discovery|runtime)/(?!index\\.ts$)",
+        pathNot: "^packages/host/src/$1/",
+      },
+    },
+    {
+      name: "R0014-5-host-root-public-api",
+      severity: "error",
+      comment:
+        "R0014-5: root files in host/src must import module internals only through index.ts",
+      from: {
+        path: "^packages/host/src/[^/]+\\.ts$",
+      },
+      to: {
+        path: "^packages/host/src/(library|saves|access|delivery|discovery|runtime)/(?!index\\.ts$)",
+      },
+    },
+    {
+      name: "R0014-6-host-fs-and-bun-in-runtime-only",
+      severity: "error",
+      comment:
+        "R0014-6 / R0012-1: only runtime/ (and test files) may import fs or bun:* modules",
+      from: {
+        path: "^packages/host/src/(?!runtime/)",
+        pathNot: "\\.test\\.ts$",
+      },
+      to: {
+        path: "^(?:node:)?fs(?:/promises)?$|^bun:",
+      },
+    },
   ],
   options: {
     doNotFollow: {

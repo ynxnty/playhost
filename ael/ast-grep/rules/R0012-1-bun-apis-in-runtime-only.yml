@@ -1,0 +1,96 @@
+id: R0012-1-bun-apis-in-runtime-only-ts
+language: TypeScript
+severity: error
+message: "R0012-1: Bun.* globals and bun:* modules may only be used in packages/host/src/runtime/ or test files"
+files:
+  - "packages/**/*.ts"
+ignores:
+  - "packages/host/src/runtime/**"
+  - "packages/**/*.test.ts"
+rule:
+  any:
+    - kind: identifier
+      regex: "^Bun$"
+    - kind: property_identifier
+      regex: "^Bun$"
+    - all:
+        - kind: import_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"]bun:'
+    - all:
+        - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"]bun:'
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+            - has:
+                field: function
+                kind: member_expression
+                regex: "^import\\.meta\\.require$"
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                - kind: template_string
+              regex: '^[''"`]bun:'
+---
+id: R0012-1-bun-apis-in-runtime-only-tsx
+language: Tsx
+severity: error
+message: "R0012-1: Bun.* globals and bun:* modules may only be used in packages/host/src/runtime/ or test files"
+files:
+  - "packages/**/*.tsx"
+ignores:
+  - "packages/**/*.test.tsx"
+rule:
+  any:
+    - kind: identifier
+      regex: "^Bun$"
+    - kind: property_identifier
+      regex: "^Bun$"
+    - all:
+        - kind: import_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"]bun:'
+    - all:
+        - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"]bun:'
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+            - has:
+                field: function
+                kind: member_expression
+                regex: "^import\\.meta\\.require$"
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                - kind: template_string
+              regex: '^[''"`]bun:'
