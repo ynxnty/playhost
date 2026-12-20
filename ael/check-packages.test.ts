@@ -129,4 +129,25 @@ describe("checkPackages", () => {
     const result = checkPackages({ rootDir });
     expect(result.errors).toEqual([]);
   });
+
+  test("rejects @playhost/host in web runtime dependencies and aliased file: links (R0014-2, R0014-3)", () => {
+    const rootDir = createWorkspace(
+      validWorkspace({
+        web: {
+          name: "@playhost/web",
+          dependencies: {
+            "@playhost/contract": "workspace:*",
+            "@playhost/host": "workspace:*",
+          },
+        },
+        contract: {
+          name: "@playhost/contract",
+          dependencies: { "my-alias": "file:../host" },
+        },
+      }),
+    );
+    const result = checkPackages({ rootDir });
+    expect(result.errors.some((e) => e.includes("R0014-2"))).toBe(true);
+    expect(result.errors.some((e) => e.includes("R0014-3"))).toBe(true);
+  });
 });

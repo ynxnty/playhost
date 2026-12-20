@@ -4,12 +4,48 @@ import { join, resolve } from "node:path";
 const EXPECTED_PACKAGES = ["compat", "contract", "host", "web"] as const;
 type PackageName = (typeof EXPECTED_PACKAGES)[number];
 
-const ALLOWED_WORKSPACE_DEPS: Record<PackageName, readonly string[]> = {
-  contract: [],
-  host: ["@playhost/contract"],
-  compat: ["@playhost/contract"],
-  web: ["@playhost/contract", "@playhost/host"],
+const ALLOWED_WORKSPACE_DEPS: Record<
+  PackageName,
+  Partial<Record<(typeof DEP_FIELDS)[number], readonly string[]>>
+> = {
+  contract: {},
+  host: {
+    dependencies: ["@playhost/contract"],
+    devDependencies: ["@playhost/contract"],
+  },
+  compat: {
+    dependencies: ["@playhost/contract"],
+    devDependencies: ["@playhost/contract"],
+  },
+  web: {
+    dependencies: ["@playhost/contract"],
+    devDependencies: ["@playhost/contract", "@playhost/host"],
+  },
 };
+
+function resolveTargetPackage(
+  depName: string,
+  specifier: unknown,
+): PackageName | null {
+  if (depName.startsWith("@playhost/")) {
+    const short = depName.slice("@playhost/".length);
+    if ((EXPECTED_PACKAGES as readonly string[]).includes(short)) {
+      return short as PackageName;
+    }
+  }
+  if (typeof specifier === "string") {
+    const match = specifier.match(
+      /^(?:npm:@playhost\/|(?:file|link):(?:\.\.\/)+|(?:file|link):.*\/packages\/)([a-z0-9_-]+)/,
+    );
+    if (
+      match?.[1] &&
+      (EXPECTED_PACKAGES as readonly string[]).includes(match[1])
+    ) {
+      return match[1] as PackageName;
+    }
+  }
+  return null;
+}
 
 const DEP_FIELDS = [
   "dependencies",
@@ -71,7 +107,7 @@ export function checkPackages(options: { rootDir: string }): CheckResult {
       string,
       unknown
     >;
-    const allowed = new Set(ALLOWED_WORKSPACE_DEPS[pkg]);
+    const allowedByField = ALLOWED_WORKSPACE_DEPS[pkg];
     const ruleId = pkg === "contract" ? "R0014-3" : "R0014-2";
 
     for (const field of DEP_FIELDS) {
@@ -79,13 +115,19 @@ export function checkPackages(options: { rootDir: string }): CheckResult {
       if (!deps || typeof deps !== "object") {
         continue;
       }
-      for (const depName of Object.keys(deps as Record<string, unknown>)) {
-        if (!depName.startsWith("@playhost/")) {
+      const allowed = new Set(allowedByField[field] ?? []);
+      for (const [depName, specifier] of Object.entries(
+        deps as Record<string, unknown>,
+      )) {
+        const target = resolveTargetPackage(depName, specifier);
+        const isPlayhostPkg = depName.startsWith("@playhost/");
+        if (!target && !isPlayhostPkg) {
           continue;
         }
-        if (!allowed.has(depName)) {
+        const canonicalName = target ? `@playhost/${target}` : depName;
+        if (!allowed.has(canonicalName)) {
           errors.push(
-            `[${ruleId}] packages/${pkg}/package.json (${field}) must not depend on ${depName}`,
+            `[${ruleId}] packages/${pkg}/package.json (${field}) must not depend on ${depName} (${String(specifier)})`,
           );
         }
       }
