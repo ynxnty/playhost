@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { SafePluginNameSchema } from "@playhost/contract";
 import type { LibraryService } from "../library";
 import {
   readBinaryFile,
@@ -8,6 +9,12 @@ import {
 } from "../runtime";
 import { type GamePatchScript, injectCompatScripts } from "./inject";
 import { getContentType } from "./mime";
+import {
+  applyPluginListPatch,
+  extractInjectedScripts,
+  findReplacementPluginCode,
+} from "./patch-apply";
+import type { GamePatchStore } from "./patches";
 import { resolveGameThumbnail } from "./thumbnail";
 
 export const COMPAT_BUNDLE_URL_PATH = "/compat/compat.iife.js";
@@ -34,6 +41,7 @@ export function createDeliveryService(options: {
   libraryService: LibraryService;
   compatBundlePath: string;
   webDistDir?: string;
+  gamePatchStore?: GamePatchStore;
   resolveGamePatchScripts?: (
     gameId: string,
   ) => readonly GamePatchScript[] | Promise<readonly GamePatchScript[]>;
@@ -42,6 +50,7 @@ export function createDeliveryService(options: {
     libraryService,
     compatBundlePath,
     webDistDir,
+    gamePatchStore,
     resolveGamePatchScripts,
   } = options;
   const encoder = new TextEncoder();
@@ -123,6 +132,36 @@ export function createDeliveryService(options: {
 
       const normalizedSubpath =
         rawSubpath === "" || rawSubpath === "/" ? "index.html" : rawSubpath;
+      const cleanSubpath = normalizedSubpath.replace(/^\/+/, "");
+
+      // Apply replace_plugin_file cleanly without touching the game folder on disk.
+      if (gamePatchStore && /^js\/plugins\/[^/]+\.js$/.test(cleanSubpath)) {
+        const encodedName = cleanSubpath.slice("js/plugins/".length, -3);
+        let decodedName: string | null = null;
+        try {
+          decodedName = decodeURIComponent(encodedName);
+        } catch {
+          decodedName = null;
+        }
+        if (
+          decodedName &&
+          SafePluginNameSchema.safeParse(decodedName).success
+        ) {
+          const patch = await gamePatchStore.getPatch(game.id);
+          const replacement = findReplacementPluginCode(
+            decodedName,
+            patch.operations,
+          );
+          if (replacement !== null) {
+            return {
+              body: encoder.encode(replacement),
+              contentType: "application/javascript; charset=utf-8",
+              cacheControl: "no-store",
+            };
+          }
+        }
+      }
+
       const resolvedPath = resolveContainedFile(
         game.contentRootPath,
         normalizedSubpath,
@@ -139,9 +178,16 @@ export function createDeliveryService(options: {
         if (html === null) {
           return null;
         }
-        const gamePatchScripts = resolveGamePatchScripts
+        const storedPatch = gamePatchStore
+          ? await gamePatchStore.getPatch(game.id)
+          : null;
+        const storedScripts = storedPatch
+          ? extractInjectedScripts(storedPatch.operations)
+          : [];
+        const extraScripts = resolveGamePatchScripts
           ? await resolveGamePatchScripts(game.id)
           : [];
+        const gamePatchScripts = [...storedScripts, ...extraScripts];
         const injected = injectCompatScripts(html, {
           gameId: game.id,
           engine: game.engine,
@@ -153,6 +199,29 @@ export function createDeliveryService(options: {
           contentType: "text/html; charset=utf-8",
           cacheControl: "no-store",
         };
+      }
+
+      const canonicalPluginsJs = resolveCanonicalPath(
+        join(game.contentRootPath, "js", "plugins.js"),
+      );
+      if (gamePatchStore && resolvedPath === canonicalPluginsJs) {
+        const patch = await gamePatchStore.getPatch(game.id);
+        const hasPluginListOps = patch.operations.some(
+          (op) =>
+            op.type === "disable_plugin" || op.type === "set_plugin_params",
+        );
+        if (hasPluginListOps) {
+          const rawPluginsJs = await readTextFile(resolvedPath);
+          if (rawPluginsJs === null) {
+            return null;
+          }
+          const patched = applyPluginListPatch(rawPluginsJs, patch.operations);
+          return {
+            body: encoder.encode(patched),
+            contentType: "application/javascript; charset=utf-8",
+            cacheControl: "no-store",
+          };
+        }
       }
 
       const bytes = await readBinaryFile(resolvedPath);
