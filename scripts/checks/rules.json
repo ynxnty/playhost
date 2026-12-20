@@ -185,43 +185,43 @@
     "description": "Node で実行してよいのは Playwright E2E のみ（CI 検査）"
   },
   "R0013-1": {
-    "status": "planned",
-    "issue": 8,
+    "status": "enforced",
+    "check": "ael+steiger:R0013-1",
     "description": "Web UI が FSD レイヤー規則に違反しない"
   },
   "R0013-2": {
-    "status": "planned",
-    "issue": 8,
+    "status": "enforced",
+    "check": "ast-grep+steiger:R0013-2",
     "description": "スライス内部ファイルを外から直接 import しない"
   },
   "R0013-3": {
-    "status": "planned",
-    "issue": 8,
+    "status": "enforced",
+    "check": "ast-grep+pkg:R0013-3",
     "description": "shadcn/ui 部品は shared/ui のみ"
   },
   "R0013-4": {
-    "status": "planned",
-    "issue": 8,
+    "status": "enforced",
+    "check": "ael+ast-grep+pkg:R0013-4",
     "description": "互換パッチは React / shadcn/ui / Tailwind に依存しない"
   },
   "R0013-5": {
-    "status": "planned",
-    "issue": 8,
+    "status": "enforced",
+    "check": "ael+ast-grep:R0013-5",
     "description": "Web UI はホスト内部モジュールを import しない"
   },
   "R0013-6": {
-    "status": "planned",
-    "issue": 8,
+    "status": "enforced",
+    "check": "ast-grep+pkg:R0013-6",
     "description": "ルート定義は app レイヤーのみで routeTree.gen.ts を使わない"
   },
   "R0013-7": {
-    "status": "planned",
-    "issue": 8,
+    "status": "enforced",
+    "check": "ast-grep+pkg:R0013-7",
     "description": "Web UI は Service Worker を登録しない"
   },
   "R0013-8": {
-    "status": "planned",
-    "issue": 8,
+    "status": "enforced",
+    "check": "ast-grep:R0013-8",
     "description": "Web UI に <iframe> は現れない"
   },
   "R0014-1": {

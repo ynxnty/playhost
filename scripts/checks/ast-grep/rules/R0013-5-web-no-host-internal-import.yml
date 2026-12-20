@@ -1,0 +1,37 @@
+id: R0013-5-web-no-host-internal-import-ts
+language: TypeScript
+severity: error
+message: "R0013-5: web must not import host internal modules; use only @playhost/host barrel types and @playhost/contract"
+files:
+  - "packages/web/**/*.ts"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@playhost/host/.+|(\\.\\./)+host/src/.+)"
+    - kind: export_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@playhost/host/.+|(\\.\\./)+host/src/.+)"
+---
+id: R0013-5-web-no-host-internal-import-tsx
+language: Tsx
+severity: error
+message: "R0013-5: web must not import host internal modules; use only @playhost/host barrel types and @playhost/contract"
+files:
+  - "packages/web/**/*.tsx"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@playhost/host/.+|(\\.\\./)+host/src/.+)"
+    - kind: export_statement
+      has:
+        field: source
+        kind: string
+        regex: "^['\"](@playhost/host/.+|(\\.\\./)+host/src/.+)"

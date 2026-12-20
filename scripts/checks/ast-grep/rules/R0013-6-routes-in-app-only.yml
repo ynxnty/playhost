@@ -1,0 +1,55 @@
+id: R0013-6-no-file-based-routes-ts
+language: TypeScript
+severity: error
+message: "R0013-6: file-based TanStack Router (createFileRoute / routeTree.gen) is forbidden"
+files:
+  - "packages/web/**/*.ts"
+rule:
+  any:
+    - kind: identifier
+      regex: "^createFileRoute$"
+    - kind: string
+      regex: "routeTree\\.gen"
+---
+id: R0013-6-no-file-based-routes-tsx
+language: Tsx
+severity: error
+message: "R0013-6: file-based TanStack Router (createFileRoute / routeTree.gen) is forbidden"
+files:
+  - "packages/web/**/*.tsx"
+rule:
+  any:
+    - kind: identifier
+      regex: "^createFileRoute$"
+    - kind: string
+      regex: "routeTree\\.gen"
+---
+id: R0013-6-routes-in-app-only-ts
+language: TypeScript
+severity: error
+message: "R0013-6: route definitions belong only in packages/web/src/app"
+files:
+  - "packages/web/src/**/*.ts"
+ignores:
+  - "packages/web/src/app/**"
+rule:
+  kind: call_expression
+  has:
+    field: function
+    kind: identifier
+    regex: "^(createRoute|createRootRoute|createRootRouteWithContext|createRouter|createFileRoute)$"
+---
+id: R0013-6-routes-in-app-only-tsx
+language: Tsx
+severity: error
+message: "R0013-6: route definitions belong only in packages/web/src/app"
+files:
+  - "packages/web/src/**/*.tsx"
+ignores:
+  - "packages/web/src/app/**"
+rule:
+  kind: call_expression
+  has:
+    field: function
+    kind: identifier
+    regex: "^(createRoute|createRootRoute|createRootRouteWithContext|createRouter|createFileRoute)$"

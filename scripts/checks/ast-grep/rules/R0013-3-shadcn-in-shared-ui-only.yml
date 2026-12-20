@@ -1,0 +1,29 @@
+id: R0013-3-shadcn-in-shared-ui-only-ts
+language: TypeScript
+severity: error
+message: "R0013-3: shadcn/ui primitives (@radix-ui/*, class-variance-authority) belong only in shared/ui"
+files:
+  - "packages/web/src/**/*.ts"
+ignores:
+  - "packages/web/src/shared/ui/**"
+rule:
+  kind: import_statement
+  has:
+    field: source
+    kind: string
+    regex: '^[''"](@radix-ui/|class-variance-authority([''"]|$))'
+---
+id: R0013-3-shadcn-in-shared-ui-only-tsx
+language: Tsx
+severity: error
+message: "R0013-3: shadcn/ui primitives (@radix-ui/*, class-variance-authority) belong only in shared/ui"
+files:
+  - "packages/web/src/**/*.tsx"
+ignores:
+  - "packages/web/src/shared/ui/**"
+rule:
+  kind: import_statement
+  has:
+    field: source
+    kind: string
+    regex: '^[''"](@radix-ui/|class-variance-authority([''"]|$))'

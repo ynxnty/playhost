@@ -63,6 +63,14 @@ export const REGISTERED_CHECKS = new Set<string>([
   "fixtures:no-real-game-or-mz",
   "fixtures:deterministic-assets",
   "ci-node-playwright-only",
+  "ael+steiger:R0013-1",
+  "ast-grep+steiger:R0013-2",
+  "ast-grep+pkg:R0013-3",
+  "ael+ast-grep+pkg:R0013-4",
+  "ael+ast-grep:R0013-5",
+  "ast-grep+pkg:R0013-6",
+  "ast-grep+pkg:R0013-7",
+  "ast-grep:R0013-8",
 ]);
 
 function parseFrontmatterStatus(content: string): string {

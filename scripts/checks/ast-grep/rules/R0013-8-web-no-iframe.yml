@@ -1,0 +1,44 @@
+id: R0013-8-web-no-iframe-tsx
+language: Tsx
+severity: error
+message: "R0013-8: web UI must not embed games in <iframe>"
+files:
+  - "packages/web/**/*.tsx"
+rule:
+  any:
+    - kind: jsx_opening_element
+      has:
+        field: name
+        regex: "^iframe$"
+    - kind: jsx_self_closing_element
+      has:
+        field: name
+        regex: "^iframe$"
+    - kind: call_expression
+      all:
+        - has:
+            field: function
+            regex: "createElement$"
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: '^[''"]iframe[''"]$'
+---
+id: R0013-8-web-no-iframe-ts
+language: TypeScript
+severity: error
+message: "R0013-8: web UI must not create <iframe> elements"
+files:
+  - "packages/web/**/*.ts"
+rule:
+  kind: call_expression
+  all:
+    - has:
+        field: function
+        regex: "createElement$"
+    - has:
+        field: arguments
+        has:
+          kind: string
+          regex: '^[''"]iframe[''"]$'

@@ -21,6 +21,13 @@ function createWorkspace(
       JSON.stringify(manifest, null, 2),
       "utf8",
     );
+    if (name === "web") {
+      writeFileSync(
+        join(pkgDir, "components.json"),
+        JSON.stringify({ aliases: { ui: "@/shared/ui" } }, null, 2),
+        "utf8",
+      );
+    }
   }
   return rootDir;
 }
@@ -183,5 +190,56 @@ describe("checkPackages", () => {
     );
     const result = checkPackages({ rootDir });
     expect(result.errors.filter((e) => e.includes("R0004-3")).length).toBe(2);
+  });
+
+  test("enforces R0013-3 shadcn/ui location, R0013-4 compat isolation, R0013-6 code router, and R0013-7 no SW", () => {
+    const compatUiRoot = createWorkspace(
+      validWorkspace({
+        compat: {
+          name: "@playhost/compat",
+          dependencies: {
+            "@playhost/contract": "workspace:*",
+            react: "^19.0.0",
+          },
+        },
+      }),
+    );
+    expect(
+      checkPackages({ rootDir: compatUiRoot }).errors.some((e) =>
+        e.includes("R0013-4"),
+      ),
+    ).toBe(true);
+
+    const webRouterSwRoot = createWorkspace(
+      validWorkspace({
+        web: {
+          name: "@playhost/web",
+          dependencies: { "@playhost/contract": "workspace:*" },
+          devDependencies: {
+            "@tanstack/router-plugin": "^1.0.0",
+            "vite-plugin-pwa": "^1.0.0",
+          },
+        },
+      }),
+    );
+    writeFileSync(
+      join(webRouterSwRoot, "packages", "web", "components.json"),
+      JSON.stringify({ aliases: { ui: "@/components/ui" } }),
+      "utf8",
+    );
+    mkdirSync(join(webRouterSwRoot, "packages", "web", "src", "components"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(webRouterSwRoot, "packages", "web", "src", "routeTree.gen.ts"),
+      "// generated",
+      "utf8",
+    );
+    const errors = checkPackages({ rootDir: webRouterSwRoot }).errors;
+    expect(errors.some((e) => e.includes("R0013-3"))).toBe(true);
+    expect(errors.some((e) => e.includes("src/components"))).toBe(true);
+    expect(errors.some((e) => e.includes("R0013-6"))).toBe(true);
+    expect(errors.some((e) => e.includes("routeTree.gen.ts"))).toBe(true);
+    expect(errors.some((e) => e.includes("R0013-7"))).toBe(true);
   });
 });
