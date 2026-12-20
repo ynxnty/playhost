@@ -60,8 +60,8 @@
     "description": "ホストは zip/exe/7z などのアーカイブ展開処理やライブラリを持たない"
   },
   "R0004-4": {
-    "status": "planned",
-    "issue": 9,
+    "status": "enforced",
+    "check": "unit:missing-preserves-data",
     "description": "ゲームフォルダ不在時は「行方不明」に変更するだけでデータを消さない"
   },
   "R0005-1": {
@@ -115,8 +115,8 @@
     "description": "ゲーム ID 生成処理は library モジュール内の1か所のみ"
   },
   "R0008-3": {
-    "status": "planned",
-    "issue": 9,
+    "status": "enforced",
+    "check": "unit:fingerprint-relink-single-missing",
     "description": "指紋による自動付け直しは行方不明かつ一致1本のみ"
   },
   "R0009-1": {
