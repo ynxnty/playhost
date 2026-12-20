@@ -124,7 +124,7 @@ try {
     "utf8",
   );
   const proc = Bun.spawnSync(
-    ["bun", "build", "--compile", entryPath, "--outfile", outfile],
+    [process.execPath, "build", "--compile", entryPath, "--outfile", outfile],
     {
       cwd: repoRoot,
       stdout: "inherit",

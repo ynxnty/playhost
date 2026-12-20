@@ -228,7 +228,7 @@ describe("launchd LaunchAgent runtime helpers", () => {
     });
   });
 
-  test("surfaces launchctl bootstrap failures cleanly", async () => {
+  test("surfaces launchctl bootstrap failures cleanly and rolls back newly written plist", async () => {
     const root = makeTempDir("bootstrap-fail");
     const plistDir = join(root, "LaunchAgents");
     const dataDir = join(root, "data");
@@ -249,5 +249,30 @@ describe("launchd LaunchAgent runtime helpers", () => {
         runLaunchctl: failingLaunchctl,
       }),
     ).rejects.toThrow(/Bootstrap failed: 5/);
+
+    expect(existsSync(resolveLaunchAgentPlistPath({ plistDir }))).toBe(false);
+
+    // Rejects unsafe labels, overlapping drop folder, and relative binaryPath.
+    expect(() =>
+      resolveLaunchAgentPlistPath({ plistDir, label: "../evil" }),
+    ).toThrow(/Invalid launchd label/);
+    expect(() =>
+      buildLaunchAgentPlistXml({
+        binaryPath: "relative/playhost",
+        host: "0.0.0.0",
+        port: 3456,
+      }),
+    ).toThrow(/absolute/);
+    await expect(
+      installLaunchAgent({
+        binaryPath: "/usr/local/bin/playhost",
+        host: "0.0.0.0",
+        port: 3456,
+        dataDir,
+        dropFolder: join(dataDir, "games"),
+        plistDir,
+        load: false,
+      }),
+    ).rejects.toThrow(/overlap/);
   });
 });

@@ -160,6 +160,23 @@ try {
       "compat bundle content-type must be javascript",
     );
 
+    const faviconRes = await fetch(`${started.url}/favicon.ico`);
+    assert(
+      faviconRes.status === 200,
+      `GET /favicon.ico returned ${faviconRes.status}`,
+    );
+    const touchIconRes = await fetch(
+      `${started.url}/assets/apple-touch-icon.png`,
+    );
+    assert(
+      touchIconRes.status === 200,
+      `GET /assets/apple-touch-icon.png returned ${touchIconRes.status}`,
+    );
+    assert(
+      (touchIconRes.headers.get("cache-control") ?? "").includes("no-cache"),
+      "touch icon should use no-cache",
+    );
+
     const discoveryRes = await fetch(`${started.url}/api/discovery`);
     assert(
       discoveryRes.status === 200,
@@ -236,6 +253,17 @@ try {
   assert(plistXml.includes("<key>KeepAlive</key>"), "plist missing KeepAlive");
   assert(plistXml.includes("<string>serve</string>"), "plist missing serve");
   assert(plistXml.includes("<string>3456</string>"), "plist missing port 3456");
+
+  if (process.platform === "darwin") {
+    const lint = Bun.spawnSync(["/usr/bin/plutil", "-lint", plistPath], {
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    assert(
+      lint.exitCode === 0,
+      `plutil -lint failed: ${lint.stderr.toString()} ${lint.stdout.toString()}`,
+    );
+  }
 
   const statusResult = await runSimple([
     "launchd",

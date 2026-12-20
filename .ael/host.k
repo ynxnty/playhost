@@ -4,7 +4,7 @@ import ael.ref
 
 ael.Component("host_runtime") {
     title = "Host runtime layer"
-    statement = "Encapsulates data directory resolution, atomic filesystem helpers, host settings, and Bun HTTP serving."
+    statement = "Encapsulates data directory resolution, atomic filesystem helpers, host settings, network discovery, launchd LaunchAgent helpers, and Bun HTTP serving."
     parent = ref.component("host")
     uses = [
         ael.Use(ref.component("contract")) {purpose = "Validates host settings schema"},
@@ -356,7 +356,7 @@ impl.Bind(ref.invariant("launchd_agent_plist_safe")) {
         impl.symbol("launchd_launchagent_runtime_helpers::escapes_xml_special_characters_and_validates_plist_options", file="packages/host/src/runtime/launchd.test.ts"),
         impl.symbol("launchd_launchagent_runtime_helpers::installs_inspects_status_and_uninstalls_plist_with_mocked_launchctl", file="packages/host/src/runtime/launchd.test.ts"),
         impl.symbol("launchd_launchagent_runtime_helpers::supports_no_load_on_non_macos_and_rejects_loading_on_non_macos", file="packages/host/src/runtime/launchd.test.ts"),
-        impl.symbol("launchd_launchagent_runtime_helpers::surfaces_launchctl_bootstrap_failures_cleanly", file="packages/host/src/runtime/launchd.test.ts"),
+        impl.symbol("launchd_launchagent_runtime_helpers::surfaces_launchctl_bootstrap_failures_cleanly_and_rolls_back_newly_written_plist", file="packages/host/src/runtime/launchd.test.ts"),
     ]
 }
 

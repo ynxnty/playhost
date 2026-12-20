@@ -189,8 +189,8 @@ export function createDeliveryService(options: {
     },
     serveWebAsset: async (rawSubpath) => {
       if (webDistDir) {
-        const normalized = rawSubpath.replace(/^\/+/, "");
-        if (normalized.length === 0) {
+        const normalized = normalizeEmbeddedSubpath(rawSubpath);
+        if (!normalized) {
           return null;
         }
         const resolvedPath = resolveContainedFile(webDistDir, normalized);

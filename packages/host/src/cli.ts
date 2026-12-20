@@ -365,61 +365,69 @@ export async function startPlayhostServe(
   const accessService = await createAccessService({ dataDir });
   const libraryService = await createLibraryService({ dataDir });
   const watcher = await startDropFolderWatcher({ dropFolder, libraryService });
+  let server: ReturnType<typeof startHostServer> | undefined;
+  let discoveryInfo: ReturnType<
+    ReturnType<typeof createDiscoveryService>["getDiscoveryInfo"]
+  >;
+  let pin: string;
 
-  const savesService = createSavesService({
-    dataDir,
-    isKnownGame: (id) => libraryService.getGame(id) !== undefined,
-  });
-  const gamePatchStore = createGamePatchStore({
-    dataDir,
-    isKnownGame: (id) => libraryService.getGame(id) !== undefined,
-  });
-  const deliveryService = createDeliveryService({
-    libraryService,
-    compatBundlePath: options?.compatBundlePath,
-    webDistDir: options?.webDistDir,
-    embeddedAssets: options?.embeddedAssets,
-    gamePatchStore,
-  });
-
-  let boundPort = port;
-  const discoveryService = createDiscoveryService({
-    getPort: () => boundPort,
-  });
-  const app = createHostApp({
-    accessService,
-    libraryService,
-    deliveryService,
-    discoveryService,
-    gamePatchStore,
-    savesService,
-  });
-
-  let server: ReturnType<typeof startHostServer>;
   try {
+    const savesService = createSavesService({
+      dataDir,
+      isKnownGame: (id) => libraryService.getGame(id) !== undefined,
+    });
+    const gamePatchStore = createGamePatchStore({
+      dataDir,
+      isKnownGame: (id) => libraryService.getGame(id) !== undefined,
+    });
+    const deliveryService = createDeliveryService({
+      libraryService,
+      compatBundlePath: options?.compatBundlePath,
+      webDistDir: options?.webDistDir,
+      embeddedAssets: options?.embeddedAssets,
+      gamePatchStore,
+    });
+
+    let boundPort = port;
+    const discoveryService = createDiscoveryService({
+      getPort: () => boundPort,
+    });
+    const app = createHostApp({
+      accessService,
+      libraryService,
+      deliveryService,
+      discoveryService,
+      gamePatchStore,
+      savesService,
+    });
+
     server = startHostServer({
       hostname,
       port,
       fetch: (req, env) => app.fetch(req, env),
     });
+    boundPort = server.port;
+
+    discoveryInfo = discoveryService.getDiscoveryInfo();
+    pin = accessService.getPin();
+    const loopbackUrl = `http://127.0.0.1:${server.port}/`;
+
+    stdout(`ホストを起動しました: ${loopbackUrl}`);
+    stdout(`Bonjour URL: ${discoveryInfo.bonjourUrl}`);
+    for (const ipUrl of discoveryInfo.ipUrls) {
+      stdout(`補助 URL (IP): ${ipUrl}`);
+    }
+    stdout(`PIN: ${pin}`);
+    stdout(`データディレクトリ: ${dataDir}`);
+    stdout(`ゲーム置き場: ${dropFolder}`);
   } catch (error) {
-    watcher.close();
+    try {
+      watcher.close();
+    } finally {
+      server?.stop();
+    }
     throw error;
   }
-  boundPort = server.port;
-
-  const discoveryInfo = discoveryService.getDiscoveryInfo();
-  const pin = accessService.getPin();
-  const loopbackUrl = `http://127.0.0.1:${server.port}/`;
-
-  stdout(`ホストを起動しました: ${loopbackUrl}`);
-  stdout(`Bonjour URL: ${discoveryInfo.bonjourUrl}`);
-  for (const ipUrl of discoveryInfo.ipUrls) {
-    stdout(`補助 URL (IP): ${ipUrl}`);
-  }
-  stdout(`PIN: ${pin}`);
-  stdout(`データディレクトリ: ${dataDir}`);
-  stdout(`ゲーム置き場: ${dropFolder}`);
 
   let closed = false;
   const close = (): void => {
@@ -427,8 +435,11 @@ export async function startPlayhostServe(
       return;
     }
     closed = true;
-    watcher.close();
-    server.stop();
+    try {
+      watcher.close();
+    } finally {
+      server?.stop();
+    }
   };
 
   return {
@@ -471,7 +482,12 @@ export async function runCli(
         embeddedAssets: options?.embeddedAssets,
         stdout,
       });
-      options?.onServeStarted?.(handle);
+      try {
+        options?.onServeStarted?.(handle);
+      } catch (error) {
+        handle.close();
+        throw error;
+      }
 
       if (options?.registerSignalHandlers === false) {
         return 0;
@@ -516,6 +532,7 @@ export async function runCli(
           ? `launchd の設定を削除しました: ${result.plistPath}`
           : `launchd の設定は見つかりませんでした: ${result.plistPath}`,
       );
+      stdout(`解除状態: ${result.unloaded ? "unloaded" : "not unloaded"}`);
       return 0;
     }
 

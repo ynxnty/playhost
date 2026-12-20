@@ -233,6 +233,8 @@ describe("createDeliveryService (R0001-3, R0006-3, R0012-3)", () => {
 
     expect(await delivery.serveWebAsset("../index.html")).toBeNull();
     expect(await delivery.serveWebAsset("%2e%2e/index.html")).toBeNull();
+    expect(await delivery.serveWebAsset("%252e%252e/index.html")).toBeNull();
+    expect(await delivery.serveWebAsset("%E0%A4%A")).toBeNull();
     expect(
       await delivery.serveWebAsset("assets\\index-abcd1234.js"),
     ).toBeNull();

@@ -1,16 +1,45 @@
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
-import { expandHomePath, resolveDataDir } from "./data-dir";
+import { isAbsolute, join, resolve } from "node:path";
+import {
+  expandHomePath,
+  PLAYHOST_DATA_DIR_ENV,
+  resolveDataDir,
+} from "./data-dir";
 import {
   ensureDir,
   pathExists,
+  readTextFile,
   resolveCanonicalPath,
   writeTextFile,
 } from "./fs";
+import { validateDropFolder } from "./settings";
 
 export const LAUNCHD_LABEL = "com.playhost.agent";
+
+const SAFE_LAUNCHD_LABEL_PATTERN = /^[A-Za-z0-9._-]+$/;
+const INVALID_XML_CONTROL_CHAR_PATTERN =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentionally rejects XML 1.0 illegal control characters
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/;
+
+function assertSafeLaunchdLabel(label: string): string {
+  if (
+    label.length === 0 ||
+    label.includes("..") ||
+    !SAFE_LAUNCHD_LABEL_PATTERN.test(label)
+  ) {
+    throw new Error(`Invalid launchd label: "${label}"`);
+  }
+  return label;
+}
+
+function assertValidXmlText(value: string, fieldName: string): string {
+  if (INVALID_XML_CONTROL_CHAR_PATTERN.test(value)) {
+    throw new Error(`${fieldName} contains invalid XML control characters`);
+  }
+  return value;
+}
 
 export interface LaunchctlResult {
   exitCode: number;
@@ -26,6 +55,7 @@ export interface LaunchAgentPlistOptions {
   port: number;
   dataDir?: string;
   dropFolder?: string;
+  homeDir?: string;
   label?: string;
 }
 
@@ -82,7 +112,7 @@ export function resolveLaunchAgentPlistPath(options?: {
   homeDir?: string;
   label?: string;
 }): string {
-  const label = options?.label ?? LAUNCHD_LABEL;
+  const label = assertSafeLaunchdLabel(options?.label ?? LAUNCHD_LABEL);
   const dir = options?.plistDir
     ? resolve(expandHomePath(options.plistDir, options.homeDir))
     : join(options?.homeDir ?? homedir(), "Library", "LaunchAgents");
@@ -141,13 +171,19 @@ function resolveGuiDomain(uid?: number): string {
 export function buildLaunchAgentPlistXml(
   options: LaunchAgentPlistOptions,
 ): string {
-  const binaryPath = options.binaryPath.trim();
+  const binaryPath = assertValidXmlText(
+    options.binaryPath.trim(),
+    "binaryPath",
+  );
   if (binaryPath.length === 0) {
     throw new Error("binaryPath must not be empty");
   }
-  const host = options.host.trim();
-  if (host.length === 0) {
-    throw new Error("host must not be empty");
+  if (!isAbsolute(binaryPath)) {
+    throw new Error(`binaryPath must be absolute: "${binaryPath}"`);
+  }
+  const host = assertValidXmlText(options.host.trim(), "host");
+  if (host.length === 0 || host.startsWith("-")) {
+    throw new Error(`Invalid launchd host: "${host}"`);
   }
   if (
     !Number.isInteger(options.port) ||
@@ -157,11 +193,20 @@ export function buildLaunchAgentPlistXml(
     throw new RangeError(`Invalid launchd port: ${options.port}`);
   }
 
-  const label = options.label ?? LAUNCHD_LABEL;
-  const resolvedDataDir = resolveDataDir(
-    options.dataDir !== undefined
-      ? { overrideDir: options.dataDir }
-      : undefined,
+  const label = assertValidXmlText(
+    assertSafeLaunchdLabel(options.label ?? LAUNCHD_LABEL),
+    "label",
+  );
+  const hasExplicitOrEnvDataDir =
+    options.dataDir !== undefined ||
+    process.env[PLAYHOST_DATA_DIR_ENV] !== undefined;
+  const resolvedDataDir = assertValidXmlText(
+    resolveDataDir(
+      options.dataDir !== undefined
+        ? { overrideDir: options.dataDir }
+        : undefined,
+    ),
+    "dataDir",
   );
   const logsDir = join(resolvedDataDir, "logs");
   const stdoutLogPath = join(logsDir, "stdout.log");
@@ -175,14 +220,15 @@ export function buildLaunchAgentPlistXml(
     "--port",
     String(options.port),
   ];
-  if (options.dataDir !== undefined) {
+  if (hasExplicitOrEnvDataDir) {
     programArguments.push("--data-dir", resolvedDataDir);
   }
   if (options.dropFolder !== undefined) {
-    programArguments.push(
-      "--drop-folder",
-      resolve(expandHomePath(options.dropFolder)),
+    const resolvedDropFolder = assertValidXmlText(
+      resolve(expandHomePath(options.dropFolder, options.homeDir)),
+      "dropFolder",
     );
+    programArguments.push("--drop-folder", resolvedDropFolder);
   }
 
   const argsXml = programArguments
@@ -220,7 +266,7 @@ ${argsXml}
 export async function installLaunchAgent(
   options: InstallLaunchAgentOptions,
 ): Promise<InstallLaunchAgentResult> {
-  const label = options.label ?? LAUNCHD_LABEL;
+  const label = assertSafeLaunchdLabel(options.label ?? LAUNCHD_LABEL);
   const shouldLoad = options.load ?? true;
   const platform = options.platform ?? process.platform;
   if (shouldLoad && platform !== "darwin") {
@@ -237,6 +283,13 @@ export async function installLaunchAgent(
       ? { overrideDir: options.dataDir }
       : undefined,
   );
+  const resolvedDropFolder =
+    options.dropFolder !== undefined
+      ? validateDropFolder(
+          expandHomePath(options.dropFolder, options.homeDir),
+          dataDir,
+        )
+      : undefined;
   const logsDir = join(dataDir, "logs");
   ensureDir(logsDir);
 
@@ -250,9 +303,11 @@ export async function installLaunchAgent(
     host: options.host,
     port: options.port,
     dataDir: options.dataDir !== undefined ? dataDir : undefined,
-    dropFolder: options.dropFolder,
+    dropFolder: resolvedDropFolder,
+    homeDir: options.homeDir,
     label,
   });
+  const previousPlist = await readTextFile(plistPath);
   await writeTextFile(plistPath, xml, { mode: 0o644 });
 
   let loaded = false;
@@ -263,6 +318,11 @@ export async function installLaunchAgent(
     runLaunchctl(["bootout", domain, plistPath]);
     const bootstrapResult = runLaunchctl(["bootstrap", domain, plistPath]);
     if (bootstrapResult.exitCode !== 0) {
+      if (previousPlist !== null) {
+        await writeTextFile(plistPath, previousPlist, { mode: 0o644 });
+      } else {
+        rmSync(plistPath, { force: true });
+      }
       const detail =
         bootstrapResult.stderr.trim() || bootstrapResult.stdout.trim();
       throw new Error(
@@ -285,7 +345,7 @@ export async function installLaunchAgent(
 export function uninstallLaunchAgent(
   options?: UninstallLaunchAgentOptions,
 ): UninstallLaunchAgentResult {
-  const label = options?.label ?? LAUNCHD_LABEL;
+  const label = assertSafeLaunchdLabel(options?.label ?? LAUNCHD_LABEL);
   const shouldLoad = options?.load ?? true;
   const platform = options?.platform ?? process.platform;
   if (shouldLoad && platform !== "darwin") {
@@ -304,7 +364,10 @@ export function uninstallLaunchAgent(
   if (shouldLoad) {
     const runLaunchctl = options?.runLaunchctl ?? defaultRunLaunchctl;
     const domain = resolveGuiDomain(options?.uid);
-    const bootoutResult = runLaunchctl(["bootout", domain, plistPath]);
+    let bootoutResult = runLaunchctl(["bootout", domain, plistPath]);
+    if (bootoutResult.exitCode !== 0) {
+      bootoutResult = runLaunchctl(["bootout", `${domain}/${label}`]);
+    }
     unloaded = bootoutResult.exitCode === 0;
   }
 
@@ -329,7 +392,7 @@ export function getLaunchAgentStatus(options?: {
   uid?: number;
   runLaunchctl?: LaunchctlRunner;
 }): LaunchAgentStatus {
-  const label = options?.label ?? LAUNCHD_LABEL;
+  const label = assertSafeLaunchdLabel(options?.label ?? LAUNCHD_LABEL);
   const plistPath = resolveLaunchAgentPlistPath({
     plistDir: options?.plistDir,
     homeDir: options?.homeDir,

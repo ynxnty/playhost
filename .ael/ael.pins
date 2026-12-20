@@ -28,7 +28,7 @@
       "verifier_symbols": {
         "packages::host::src::delivery::delivery.test::createdeliveryservice_r0001_3_r0006_3_r0012_3::serves_embedded_compat_and_web_assets_safely_without_disk_paths": {
           "file": "packages/host/src/delivery/delivery.test.ts",
-          "body_hash": "baa15265da0b8e12a0335076989478c9061cb475d5bfe6aad31df19c9c33b270"
+          "body_hash": "16b1d27cfa5823020ae7656d33d74f1b0220920af9f1766eca9ec7183e4baa65"
         }
       }
     },
@@ -74,9 +74,9 @@
           "file": "packages/host/src/runtime/launchd.test.ts",
           "body_hash": "5182e26c33f729bcbd4cf609c38dc962405b0e87d40762a0c04598485d20373a"
         },
-        "packages::host::src::runtime::launchd.test::launchd_launchagent_runtime_helpers::surfaces_launchctl_bootstrap_failures_cleanly": {
+        "packages::host::src::runtime::launchd.test::launchd_launchagent_runtime_helpers::surfaces_launchctl_bootstrap_failures_cleanly_and_rolls_back_newly_written_plist": {
           "file": "packages/host/src/runtime/launchd.test.ts",
-          "body_hash": "0d100d35ab0bcadcd3cbd19273e9c8442c0e8a0aaa862daaf785e549e3c3e8c0"
+          "body_hash": "fa5b306ab6c2d3f2797db9dd57d7810cbe3d3edcaa02fd42cf8e03f1db61c433"
         }
       }
     },
