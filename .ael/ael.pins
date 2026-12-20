@@ -92,7 +92,7 @@
         },
         "packages::compat::src::overlay::overlay.test::compat_overlay::mounts_shadow_dom_overlay_lazily_on_domcontentloaded_without_attaching_any_global_input_listeners": {
           "file": "packages/compat/src/overlay/overlay.test.ts",
-          "body_hash": "b6a4994a1f57416f52a5084faa90a5d8c1c02ebe67c9bfccfbbe317b7fd6f66a"
+          "body_hash": "a3dd52e3ae5723660151e9902762ba81d93c39e62dcc4f87006f4a939da1755c"
         },
         "packages::compat::src::overlay::overlay.test::compat_overlay::opens_menu_on_toggle_blurs_on_close_and_navigates_to_library_root_on_return_click": {
           "file": "packages/compat/src/overlay/overlay.test.ts",
