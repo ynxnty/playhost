@@ -54,6 +54,25 @@ export {
   RelinkReasonSchema,
 } from "./library";
 export {
+  DisablePluginOpSchema,
+  type GamePatchConfig,
+  GamePatchConfigSchema,
+  type GamePatchOperation,
+  GamePatchOperationSchema,
+  type GamePatchResponse,
+  GamePatchResponseSchema,
+  InjectScriptOpSchema,
+  type PatchErrorCode,
+  PatchErrorCodeSchema,
+  type PatchErrorResponse,
+  PatchErrorResponseSchema,
+  ReplacePluginFileOpSchema,
+  SafePluginNameSchema,
+  SetPluginParamsOpSchema,
+  type UpdateGamePatchRequest,
+  UpdateGamePatchRequestSchema,
+} from "./patches";
+export {
   type SaveDataPayload,
   SaveDataPayloadSchema,
   type SaveDataResponse,
