@@ -17,6 +17,7 @@ ael.Component("host_runtime") {
         ael.Forbid(ref.component("host_library")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("host_saves")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("host_delivery")) {per = [ref.decision("host_layering")]},
+        ael.Forbid(ref.component("host_discovery")) {per = [ref.decision("host_layering")]},
     ]
     preserves = [ref.invariant("data_dir_no_overlap"), ref.invariant("game_id_storage_paths")]
 }
@@ -91,9 +92,26 @@ ael.Component("host_delivery") {
     preserves = [ref.invariant("patch_injection_order"), ref.invariant("thumbnail_readonly_decrypt"), ref.invariant("game_patch_schema_validated")]
 }
 
+ael.Component("host_discovery") {
+    title = "Host discovery module"
+    statement = "Builds Bonjour .local and fallback IPv4 URLs in a single place and encodes QR codes without PIN or cookie access."
+    parent = ref.component("host")
+    uses = [
+        ael.Use(ref.component("contract")) {purpose = "Uses QrCodeData schema type"},
+        ael.Use(ref.component("host_runtime")) {purpose = "Reads local Bonjour hostname and LAN IPv4 addresses"},
+    ]
+    forbids = [
+        ael.Forbid(ref.component("host_http")) {per = [ref.decision("host_layering")]},
+        ael.Forbid(ref.component("host_access")) {per = [ref.decision("bonjour_qr_discovery")]},
+        ael.Forbid(ref.component("ext_node_fs")) {per = [ref.decision("host_layering")]},
+        ael.Forbid(ref.component("ext_bun_runtime")) {per = [ref.decision("bun_hono_runtime")]},
+    ]
+    preserves = [ref.invariant("qr_url_no_pin_or_cookie"), ref.invariant("qr_loopback_only")]
+}
+
 ael.Component("host_http") {
     title = "Host HTTP layer"
-    statement = "Mounts PIN-protected Hono routes for access, library, delivery, and save-data endpoints."
+    statement = "Mounts PIN-protected Hono routes for access, library, delivery, discovery, and save-data endpoints."
     parent = ref.component("host")
     uses = [
         ael.Use(ref.component("contract")) {purpose = "Validates HTTP request payloads"},
@@ -101,6 +119,7 @@ ael.Component("host_http") {
         ael.Use(ref.component("host_library")) {purpose = "Exposes library and loopback registration APIs"},
         ael.Use(ref.component("host_saves")) {purpose = "Exposes GET and PUT save endpoints"},
         ael.Use(ref.component("host_delivery")) {purpose = "Serves compat bundle and game assets"},
+        ael.Use(ref.component("host_discovery")) {purpose = "Exposes loopback-only Bonjour QR discovery API"},
         ael.Use(ref.component("host_runtime")) {purpose = "Starts HTTP server with socket IP"},
     ]
     forbids = [
@@ -114,6 +133,7 @@ impl.Bind(ref.component("host_access")) {owns = [impl.glob("packages/host/src/ac
 impl.Bind(ref.component("host_library")) {owns = [impl.glob("packages/host/src/library/**")]}
 impl.Bind(ref.component("host_saves")) {owns = [impl.glob("packages/host/src/saves/**")]}
 impl.Bind(ref.component("host_delivery")) {owns = [impl.glob("packages/host/src/delivery/**")]}
+impl.Bind(ref.component("host_discovery")) {owns = [impl.glob("packages/host/src/discovery/**")]}
 impl.Bind(ref.component("host_http")) {owns = [impl.glob("packages/host/src/http/**")]}
 
 # Key invariants.
@@ -185,6 +205,20 @@ ael.Invariant("game_patch_schema_validated") {
     statement = "Per-game patches live under the host data directory by game ID and reject unknown operations on both write and load."
     category = "security"
     scope = [ref.component("host_delivery"), ref.component("host_http")]
+}
+
+ael.Invariant("qr_url_no_pin_or_cookie") {
+    title = "QR URL excludes PIN and cookie values"
+    statement = "Discovery and QR URLs are constructed in one module and never contain PINs, cookies, query strings, fragments, or credentials."
+    category = "security"
+    scope = [ref.component("host_discovery")]
+}
+
+ael.Invariant("qr_loopback_only") {
+    title = "QR discovery endpoint is loopback-only"
+    statement = "The discovery endpoint returning the QR code and Bonjour URL responds only to loopback socket addresses."
+    category = "security"
+    scope = [ref.component("host_discovery"), ref.component("host_http")]
 }
 
 # Bound invariants and code anchors.
@@ -261,6 +295,19 @@ impl.Bind(ref.invariant("game_patch_schema_validated")) {
     ]
 }
 
+impl.Bind(ref.invariant("qr_url_no_pin_or_cookie")) {
+    verified_by = [
+        impl.symbol("host_discovery_url_builder_and_qr_encoder_r0011_1::builds_bare_root_bonjour_and_ipv4_urls_for_default_port_80_and_custom_ports", file="packages/host/src/discovery/discovery.test.ts"),
+        impl.symbol("host_discovery_url_builder_and_qr_encoder_r0011_1::never_includes_query_strings_fragments_credentials_pin_or_cookie_in_discovery_urls_or_qr_payload", file="packages/host/src/discovery/discovery.test.ts"),
+    ]
+}
+
+impl.Bind(ref.invariant("qr_loopback_only")) {
+    verified_by = [
+        impl.symbol("host_http_access_control::exposes_loopback_only_get_api_discovery_without_embedding_pin_or_cookie_in_qr_urls_r0011_1_r0011_2", file="packages/host/src/http/app.test.ts"),
+    ]
+}
+
 # Key boundary operations.
 ael.Operation(ref.component("host_saves"), "save_slot") {
     title = "Save slot"
@@ -292,5 +339,20 @@ impl.Bind(ref.component("host_delivery").operation("inject_compat_scripts")) {
     code = [impl.symbol("injectCompatScripts", file="packages/host/src/delivery/inject.ts")]
     verified_by = [
         impl.symbol("injectcompatscripts_r0006_3::ignores_commented_out_script_tags_and_preserves_leading_doctype", file="packages/host/src/delivery/inject.test.ts"),
+    ]
+}
+
+ael.Operation(ref.component("host_discovery"), "build_discovery_urls") {
+    title = "Build discovery URLs"
+    statement = "Normalizes the local Bonjour hostname and constructs bare root .local and IPv4 URLs without PIN or cookie values."
+    satisfies = [ref.requirement("bonjour_qr_discovery")]
+    preserves = [ref.invariant("qr_url_no_pin_or_cookie")]
+}
+
+impl.Bind(ref.component("host_discovery").operation("build_discovery_urls")) {
+    code = [impl.symbol("buildHostDiscoveryUrls", file="packages/host/src/discovery/url.ts")]
+    verified_by = [
+        impl.symbol("host_discovery_url_builder_and_qr_encoder_r0011_1::normalizes_hostnames_into_valid_local_bonjour_names", file="packages/host/src/discovery/discovery.test.ts"),
+        impl.symbol("host_discovery_url_builder_and_qr_encoder_r0011_1::builds_bare_root_bonjour_and_ipv4_urls_for_default_port_80_and_custom_ports", file="packages/host/src/discovery/discovery.test.ts"),
     ]
 }

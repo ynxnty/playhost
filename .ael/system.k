@@ -119,6 +119,7 @@ ael.Component("host") {
         ref.requirement("readonly_game_delivery"),
         ref.requirement("host_save_persistence"),
         ref.requirement("lan_pin_protection"),
+        ref.requirement("bonjour_qr_discovery"),
     ]
 }
 
@@ -132,6 +133,7 @@ ael.Component("host_entry") {
         ael.Use(ref.component("host_saves")) {purpose = "Exports host save-data service"},
         ael.Use(ref.component("host_access")) {purpose = "Exports PIN and loopback access guard"},
         ael.Use(ref.component("host_delivery")) {purpose = "Exports read-only delivery and script injection"},
+        ael.Use(ref.component("host_discovery")) {purpose = "Exports Bonjour URL builder and QR encoder"},
         ael.Use(ref.component("host_runtime")) {purpose = "Exports data-dir, fs, settings, and server helpers"},
     ]
     forbids = [
@@ -150,6 +152,7 @@ ael.Component("web") {
         ael.Forbid(ref.component("host_saves")) {per = [ref.decision("web_fsd_architecture")]},
         ael.Forbid(ref.component("host_access")) {per = [ref.decision("web_fsd_architecture")]},
         ael.Forbid(ref.component("host_delivery")) {per = [ref.decision("web_fsd_architecture")]},
+        ael.Forbid(ref.component("host_discovery")) {per = [ref.decision("web_fsd_architecture")]},
         ael.Forbid(ref.component("host_runtime")) {per = [ref.decision("web_fsd_architecture")]},
     ]
     satisfies = [ref.requirement("web_library_shell")]
@@ -210,4 +213,9 @@ ael.Requirement("web_library_shell") {
 ael.Requirement("browser_compat_patch") {
     title = "Browser compatibility patch"
     statement = "The compat package runs strictly in browsers and redirects MV/MZ storage and NW.js calls cleanly."
+}
+
+ael.Requirement("bonjour_qr_discovery") {
+    title = "Bonjour QR discovery"
+    statement = "The host displays a loopback-only QR code pointing to <MacName>.local without embedding PIN or cookie values."
 }

@@ -1,0 +1,54 @@
+id: R0011-1-single-discovery-url-builder-ts
+language: TypeScript
+severity: error
+message: "R0011-1: Discovery/QR .local URL construction must exist only in packages/host/src/discovery/url.ts"
+files:
+  - "packages/**/*.ts"
+ignores:
+  - "packages/host/src/discovery/url.ts"
+  - "packages/**/*.test.ts"
+rule:
+  any:
+    - kind: function_declaration
+      has:
+        field: name
+        regex: "^(buildHostDiscoveryUrls|normalizeBonjourHost)$"
+    - kind: variable_declarator
+      has:
+        field: name
+        regex: "^(buildHostDiscoveryUrls|normalizeBonjourHost)$"
+    - kind: method_definition
+      has:
+        field: name
+        regex: "^(buildHostDiscoveryUrls|normalizeBonjourHost)$"
+    - any:
+        - kind: string
+        - kind: template_string
+      regex: "(?:https?://[^'\"`\\s]*\\.local\\b|\\.local(?::|/))"
+---
+id: R0011-1-single-discovery-url-builder-tsx
+language: Tsx
+severity: error
+message: "R0011-1: Discovery/QR .local URL construction must exist only in packages/host/src/discovery/url.ts"
+files:
+  - "packages/**/*.tsx"
+ignores:
+  - "packages/**/*.test.tsx"
+rule:
+  any:
+    - kind: function_declaration
+      has:
+        field: name
+        regex: "^(buildHostDiscoveryUrls|normalizeBonjourHost)$"
+    - kind: variable_declarator
+      has:
+        field: name
+        regex: "^(buildHostDiscoveryUrls|normalizeBonjourHost)$"
+    - kind: method_definition
+      has:
+        field: name
+        regex: "^(buildHostDiscoveryUrls|normalizeBonjourHost)$"
+    - any:
+        - kind: string
+        - kind: template_string
+      regex: "(?:https?://[^'\"`\\s]*\\.local\\b|\\.local(?::|/))"

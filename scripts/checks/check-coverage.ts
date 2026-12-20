@@ -73,6 +73,8 @@ export const REGISTERED_CHECKS = new Set<string>([
   "ast-grep+pkg:R0013-6",
   "ast-grep+pkg:R0013-7",
   "ast-grep:R0013-8",
+  "ael+ast-grep+unit:R0011-1",
+  "ael+ast-grep+unit+e2e:R0011-2",
 ]);
 
 function parseFrontmatterStatus(content: string): string {
