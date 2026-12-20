@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!bun.lock", "!**/*.md"]
+    "includes": ["**", "!bun.lock", "!**/*.md", "!fixtures/mv-test-game"]
   },
   "formatter": {
     "enabled": true,

@@ -1,0 +1,47 @@
+id: R0003-4-http-no-save-delete-route
+language: TypeScript
+severity: error
+message: "R0003-4: HTTP layer must not expose a DELETE route for save data"
+files:
+  - "packages/host/src/http/**/*.ts"
+ignores:
+  - "packages/host/src/http/**/*.test.ts"
+rule:
+  any:
+    - all:
+        - kind: call_expression
+        - has:
+            field: function
+            kind: member_expression
+            has:
+              field: property
+              regex: "^delete$"
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                  regex: "/saves"
+                - kind: template_string
+                  regex: "/saves"
+    - all:
+        - kind: call_expression
+        - has:
+            field: function
+            kind: member_expression
+            has:
+              field: property
+              regex: "^on$"
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: '(?i)^[''''"]?DELETE[''''"]?$'
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                  regex: "/saves"
+                - kind: template_string
+                  regex: "/saves"

@@ -1,0 +1,16 @@
+id: R0003-4-saves-no-fs-delete
+language: TypeScript
+severity: error
+message: "R0003-4: saves module must not expose or call save-data deletion operations"
+files:
+  - "packages/host/src/saves/**/*.ts"
+ignores:
+  - "packages/host/src/saves/**/*.test.ts"
+rule:
+  any:
+    - kind: identifier
+      regex: "^(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync|truncate|truncateSync|delete|remove|clear|purge|erase|deleteSave|removeSave|deleteSlot|removeSlot|clearSlot|clearSaves|deleteFile|removeFile)$"
+    - kind: property_identifier
+      regex: "^(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync|truncate|truncateSync|delete|remove|clear|purge|erase|deleteSave|removeSave|deleteSlot|removeSlot|clearSlot|clearSaves|deleteFile|removeFile)$"
+    - kind: string
+      regex: "^(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync|truncate|truncateSync)$"

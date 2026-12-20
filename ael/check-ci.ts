@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 export interface CheckResult {
   errors: string[];
@@ -91,22 +91,120 @@ function hasPushToMain(onSection: string): boolean {
   return false;
 }
 
-function findJobBlockRunningAel(jobsSection: string): string | null {
-  const lines = jobsSection.split(/\r?\n/);
+function findJobNames(jobsSection: string): string[] {
   const jobNames: string[] = [];
-  for (const line of lines) {
+  for (const line of jobsSection.split(/\r?\n/)) {
     const match = line.match(/^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/);
     if (match?.[1]) {
       jobNames.push(match[1]);
     }
   }
-  for (const name of jobNames) {
+  return jobNames;
+}
+
+function findJobBlockRunningAel(jobsSection: string): string | null {
+  for (const name of findJobNames(jobsSection)) {
     const body = extractIndentedSubBlock(jobsSection, 2, name);
     if (body && /(?:^|\s)run:\s*(?:\.\/)?AEL\.sh(?:\s|$)/m.test(body)) {
       return body;
     }
   }
   return null;
+}
+
+function extractRunCommandsFromJob(jobBody: string): string[] {
+  const lines = jobBody.split(/\r?\n/);
+  const commands: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const rawLine = lines[i] ?? "";
+    const match = rawLine.match(/^(\s*)(?:-\s*)?run:\s*(.*)$/);
+    if (!match) continue;
+    const baseIndent = (match[1] ?? "").length;
+    const rest = stripComment(match[2] ?? "");
+    if (
+      rest === "|" ||
+      rest === "|-" ||
+      rest === "|+" ||
+      rest === ">" ||
+      rest === ">-" ||
+      rest === ">+"
+    ) {
+      const blockLines: string[] = [];
+      for (let j = i + 1; j < lines.length; j += 1) {
+        const nextLine = lines[j] ?? "";
+        if (nextLine.trim() === "") continue;
+        const nextIndent = nextLine.match(/^(\s*)/)?.[1]?.length ?? 0;
+        if (nextIndent <= baseIndent) {
+          break;
+        }
+        blockLines.push(stripComment(nextLine));
+        i = j;
+      }
+      commands.push(...blockLines);
+    } else if (rest.length > 0) {
+      commands.push(rest);
+    }
+  }
+  return commands;
+}
+
+function splitChainedCommands(command: string): string[] {
+  const unquoted = command.replace(/^["']|["']$/g, "").trim();
+  return unquoted
+    .split(/\s*(?:&&|\|\||;|\|)\s*/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
+
+function isAllowedPlaywrightSegment(segment: string): boolean {
+  const lower = segment.toLowerCase();
+  if (/^(?:\.\/)?ael\.sh(?:\s|$)/.test(lower)) {
+    return true;
+  }
+  return /(?:^|\/)(?:node|npx)\s+.*playwright/.test(lower);
+}
+
+function checkNodeUsageInWorkflow(content: string, label: string): string[] {
+  const errors: string[] = [];
+  const jobsSection = extractTopLevelSection(content, "jobs");
+  const nodeExecPattern =
+    /(?:^|[\s/])(node|npm|npx|yarn|pnpm|corepack)(?:\s|$)/;
+
+  for (const jobName of findJobNames(jobsSection)) {
+    const body = extractIndentedSubBlock(jobsSection, 2, jobName);
+    if (!body) continue;
+
+    let jobUsesSetupNode = false;
+    let jobRunsPlaywright = false;
+
+    for (const rawLine of body.split(/\r?\n/)) {
+      if (stripComment(rawLine).includes("actions/setup-node")) {
+        jobUsesSetupNode = true;
+      }
+    }
+
+    for (const command of extractRunCommandsFromJob(body)) {
+      for (const segment of splitChainedCommands(command)) {
+        if (isAllowedPlaywrightSegment(segment)) {
+          jobRunsPlaywright = true;
+          continue;
+        }
+        if (nodeExecPattern.test(segment)) {
+          errors.push(
+            `[R0012-4] ${label} job "${jobName}" invokes Node tooling outside Playwright: ${segment}`,
+          );
+        }
+      }
+    }
+
+    if (jobUsesSetupNode && !jobRunsPlaywright) {
+      errors.push(
+        `[R0012-4] ${label} job "${jobName}" uses actions/setup-node without running Playwright E2E`,
+      );
+    }
+  }
+
+  return errors;
 }
 
 export function checkCiWorkflow(options: {
@@ -150,10 +248,19 @@ export function checkCiWorkflow(options: {
     }
   }
 
+  const workflowsDir = dirname(workflowPath);
+  const workflowFiles = readdirSync(workflowsDir)
+    .filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"))
+    .sort();
+  for (const file of workflowFiles) {
+    const fileContent = readFileSync(join(workflowsDir, file), "utf8");
+    errors.push(...checkNodeUsageInWorkflow(fileContent, file));
+  }
+
   return {
     errors,
     warnings: [],
-    summary: `CI workflow check: verified ${workflowPath} (R0009-2)`,
+    summary: `CI workflow check: verified ${workflowPath} (R0009-2, R0012-4)`,
   };
 }
 

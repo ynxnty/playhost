@@ -1,0 +1,19 @@
+id: R0003-3-saves-no-locking
+language: TypeScript
+severity: error
+message: "R0003-3: saves write path must not introduce locks, queues, or conflict checks (last-writer-wins)"
+files:
+  - "packages/host/src/saves/**/*.ts"
+  - "packages/host/src/http/**/*.ts"
+ignores:
+  - "packages/host/src/**/*.test.ts"
+rule:
+  any:
+    - kind: identifier
+      regex: "^(enqueueWrite|writeQueue|mutex|semaphore|flock|acquireLock|withLock|rwLock|IfMatch|expectedUpdatedAt)$"
+    - kind: property_identifier
+      regex: "^(enqueueWrite|writeQueue|mutex|semaphore|flock|acquireLock|withLock|rwLock|IfMatch|expectedUpdatedAt)$"
+    - kind: string
+      regex: "(?i)(if-match|if-none-match|etag|flock|semaphore|acquirelock|withlock|rwlock)"
+    - kind: template_string
+      regex: "(?i)(if-match|if-none-match|etag|flock|semaphore|acquirelock|withlock|rwlock)"

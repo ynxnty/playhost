@@ -3,5 +3,11 @@
   "compilerOptions": {
     "types": ["bun"]
   },
-  "include": ["ael/**/*.ts", "packages/compat/src/**/*.test.ts"]
+  "include": [
+    "ael/**/*.ts",
+    "e2e/**/*.ts",
+    "playwright.config.ts",
+    "scripts/**/*.ts",
+    "packages/compat/src/**/*.test.ts"
+  ]
 }

@@ -53,3 +53,19 @@ export {
   type RelinkReason,
   RelinkReasonSchema,
 } from "./library";
+export {
+  type SaveDataPayload,
+  SaveDataPayloadSchema,
+  type SaveDataResponse,
+  SaveDataResponseSchema,
+  type SaveErrorCode,
+  SaveErrorCodeSchema,
+  type SaveErrorResponse,
+  SaveErrorResponseSchema,
+  type SaveSlot,
+  type SaveSlotListResponse,
+  SaveSlotListResponseSchema,
+  SaveSlotSchema,
+  type SaveWriteResponse,
+  SaveWriteResponseSchema,
+} from "./saves";

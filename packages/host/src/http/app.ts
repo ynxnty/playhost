@@ -2,6 +2,7 @@ import {
   ConfirmRelinkRequestSchema,
   PinVerifyRequestSchema,
   RegisterGameRequestSchema,
+  SaveDataPayloadSchema,
 } from "@playhost/contract";
 import { Hono } from "hono";
 import type { AccessService } from "../access";
@@ -20,6 +21,11 @@ import {
   toPublicGameSummary,
   UnsupportedEngineError,
 } from "../library";
+import {
+  InvalidSaveSlotError,
+  SaveGameNotFoundError,
+  type SavesService,
+} from "../saves";
 import {
   createAccessMiddleware,
   type HostEnv,
@@ -40,10 +46,16 @@ export function createHostApp(options: {
   accessService: AccessService;
   libraryService?: LibraryService;
   deliveryService?: DeliveryService;
+  savesService?: SavesService;
   registerRoutes?: (app: Hono<HostEnv>) => void;
 }) {
-  const { accessService, libraryService, deliveryService, registerRoutes } =
-    options;
+  const {
+    accessService,
+    libraryService,
+    deliveryService,
+    savesService,
+    registerRoutes,
+  } = options;
   const app = new Hono<HostEnv>()
     .use("*", createAccessMiddleware(accessService))
     .get("/api/access/status", (c) => {
@@ -233,6 +245,77 @@ export function createHostApp(options: {
         return c.json({ error: "not_found" as const }, 404);
       }
       return toAssetResponse(asset);
+    })
+    .get("/api/games/:gameId/saves", (c) => {
+      if (!savesService) {
+        return c.json({ error: "not_configured" as const }, 503);
+      }
+      try {
+        const slots = savesService.listSlots(c.req.param("gameId"));
+        c.header("Cache-Control", "no-store");
+        return c.json({ slots }, 200);
+      } catch (error) {
+        if (error instanceof SaveGameNotFoundError) {
+          return c.json({ error: "game_not_found" as const }, 404);
+        }
+        throw error;
+      }
+    })
+    .get("/api/games/:gameId/saves/:slot", async (c) => {
+      if (!savesService) {
+        return c.json({ error: "not_configured" as const }, 503);
+      }
+      try {
+        const record = await savesService.loadSlot(
+          c.req.param("gameId"),
+          c.req.param("slot"),
+        );
+        if (!record) {
+          c.header("Cache-Control", "no-store");
+          return c.json({ error: "save_not_found" as const }, 404);
+        }
+        c.header("Cache-Control", "no-store");
+        return c.json(record, 200);
+      } catch (error) {
+        if (error instanceof SaveGameNotFoundError) {
+          return c.json({ error: "game_not_found" as const }, 404);
+        }
+        if (error instanceof InvalidSaveSlotError) {
+          return c.json({ error: "invalid_slot" as const }, 400);
+        }
+        throw error;
+      }
+    })
+    .put("/api/games/:gameId/saves/:slot", async (c) => {
+      if (!savesService) {
+        return c.json({ error: "not_configured" as const }, 503);
+      }
+      const contentType = c.req.header("content-type") ?? "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        return c.json({ error: "invalid_content_type" as const }, 415);
+      }
+      const body = await c.req.json().catch(() => null);
+      const parsed = SaveDataPayloadSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json({ error: "invalid_payload" as const }, 400);
+      }
+      try {
+        const result = await savesService.saveSlot(
+          c.req.param("gameId"),
+          c.req.param("slot"),
+          parsed.data.data,
+        );
+        c.header("Cache-Control", "no-store");
+        return c.json(result, 200);
+      } catch (error) {
+        if (error instanceof SaveGameNotFoundError) {
+          return c.json({ error: "game_not_found" as const }, 404);
+        }
+        if (error instanceof InvalidSaveSlotError) {
+          return c.json({ error: "invalid_slot" as const }, 400);
+        }
+        throw error;
+      }
     });
 
   registerRoutes?.(app as unknown as Hono<HostEnv>);

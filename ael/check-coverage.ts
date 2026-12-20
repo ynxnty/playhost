@@ -56,6 +56,13 @@ export const REGISTERED_CHECKS = new Set<string>([
   "depcruise:R0015-1",
   "ast-grep+unit:R0015-2",
   "depcruise:R0015-3",
+  "e2e:save-sync-no-browser-storage",
+  "ast-grep+unit:R0003-2",
+  "ast-grep+e2e:R0003-3",
+  "ast-grep+unit:R0003-4",
+  "fixtures:no-real-game-or-mz",
+  "fixtures:deterministic-assets",
+  "ci-node-playwright-only",
 ]);
 
 function parseFrontmatterStatus(content: string): string {

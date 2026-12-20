@@ -16,6 +16,7 @@ import {
 import { COMPAT_BUNDLE_URL_PATH, createDeliveryService } from "../delivery";
 import { createLibraryService } from "../library";
 import { resolveDataDir } from "../runtime";
+import { createSavesService } from "../saves";
 import { createHostApp } from "./app";
 import { requireLoopback } from "./middleware";
 
@@ -485,5 +486,215 @@ describe("host HTTP access control", () => {
     expect(bundleRes.headers.get("content-type")).toBe(
       "application/javascript; charset=utf-8",
     );
+  });
+
+  test("serves PIN-protected save-data endpoints with no delete route (R0003-2, R0003-4)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "playhost-http-saves-"));
+    tempDirs.push(root);
+    const dataDir = resolveDataDir({ overrideDir: join(root, "data") });
+    const rawGame = join(root, "mv-game");
+    mkdirSync(join(rawGame, "js"), { recursive: true });
+    mkdirSync(join(rawGame, "data"), { recursive: true });
+    writeFileSync(
+      join(rawGame, "index.html"),
+      `<!DOCTYPE html><html><head></head><body><script src="js/rpg_core.js"></script></body></html>`,
+      "utf8",
+    );
+    writeFileSync(join(rawGame, "js", "rpg_core.js"), "// mv", "utf8");
+    writeFileSync(
+      join(rawGame, "data", "System.json"),
+      JSON.stringify({ gameTitle: "Saveable MV" }),
+      "utf8",
+    );
+
+    const accessService = await createAccessService({ dataDir });
+    const libraryService = await createLibraryService({ dataDir });
+    const game = await libraryService.registerByPath(realpathSync(rawGame));
+    const savesService = createSavesService({
+      dataDir,
+      isKnownGame: (id) => libraryService.getGame(id) !== undefined,
+    });
+    const app = createHostApp({
+      accessService,
+      libraryService,
+      savesService,
+    });
+    const pin = await accessService.getPin();
+
+    // Non-loopback without PIN is blocked.
+    expect(
+      (
+        await app.request(
+          `http://playhost.local/api/games/${game.id}/saves`,
+          undefined,
+          { remoteAddress: "192.168.1.91" },
+        )
+      ).status,
+    ).toBe(401);
+
+    // Non-loopback with valid PIN can write & read saves.
+    const verifyRes = await app.request(
+      "http://playhost.local/api/access/verify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      },
+      { remoteAddress: "192.168.1.91" },
+    );
+    const cookiePair =
+      (verifyRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+
+    const putRes = await app.request(
+      `http://playhost.local/api/games/${game.id}/saves/file1`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Cookie: cookiePair },
+        body: JSON.stringify({ data: "encoded-save-1" }),
+      },
+      { remoteAddress: "192.168.1.91" },
+    );
+    expect(putRes.status).toBe(200);
+    expect(putRes.headers.get("cache-control")).toBe("no-store");
+
+    // Loopback sees the saved slot immediately.
+    const listRes = await app.request(
+      `http://localhost/api/games/${game.id}/saves`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(listRes.status).toBe(200);
+    expect(listRes.headers.get("cache-control")).toBe("no-store");
+    expect(await listRes.json()).toEqual({ slots: ["file1"] });
+
+    const getRes = await app.request(
+      `http://localhost/api/games/${game.id}/saves/file1`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(getRes.status).toBe(200);
+    expect(getRes.headers.get("cache-control")).toBe("no-store");
+    const getBody = (await getRes.json()) as { slot: string; data: string };
+    expect(getBody.slot).toBe("file1");
+    expect(getBody.data).toBe("encoded-save-1");
+
+    // Missing slot, unknown game, invalid slot, invalid payload, and DELETE route.
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/saves/file99`,
+          undefined,
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await app.request(
+          "http://localhost/api/games/unknown_game_01/saves",
+          undefined,
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/saves/.bad`,
+          undefined,
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/saves/file1`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ wrong: 1 }),
+          },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/saves/file1`,
+          { method: "DELETE" },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/saves`,
+          { method: "DELETE" },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/saves/file1`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "text/plain" },
+            body: "not-json",
+          },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(415);
+    expect(
+      (
+        await app.request(
+          "http://localhost/api/games/unknown_game_01/saves/file1",
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ data: "x" }),
+          },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await app.request(
+          `http://localhost/api/games/${game.id}/saves/.bad`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ data: "x" }),
+          },
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(400);
+
+    // 404 save_not_found still sends Cache-Control: no-store.
+    const missingSlotRes = await app.request(
+      `http://localhost/api/games/${game.id}/saves/file77`,
+      undefined,
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(missingSlotRes.headers.get("cache-control")).toBe("no-store");
+
+    // Without savesService configured, endpoints return 503.
+    const unconfiguredApp = createHostApp({ accessService, libraryService });
+    expect(
+      (
+        await unconfiguredApp.request(
+          `http://localhost/api/games/${game.id}/saves`,
+          undefined,
+          { remoteAddress: "127.0.0.1" },
+        )
+      ).status,
+    ).toBe(503);
   });
 });
