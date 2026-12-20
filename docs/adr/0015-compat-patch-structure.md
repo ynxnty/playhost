@@ -36,7 +36,12 @@ compat/src/
 - `nwjs/` の共通パッチで扱う範囲と、個別パッチに回す範囲は以下で切り分ける。
   - **共通パッチで扱う範囲**：`fs` / `node:fs`（ゲームフォルダ `/game/*` 配下の読み取りは `/games/:gameId/*` へ読み取り専用で橋渡しし、書き込み・ディレクトリ操作はページ単位の揮発性メモリ仮想 FS のみで行う。ゲームフォルダとブラウザストレージには一切書き込まない。MZ では `fs.promises` / `fs/promises` を追加する）、`path` / `node:path`（純 JS の POSIX パス操作）、`os` / `node:os`（最小ブラウザ代替実装）、`nw` グローバルおよび `nw.gui`（`App` / `Window` / `Menu` / `MenuItem` / `Shell` / `Clipboard` / `Screen` の無害スタブ）、`process` グローバル（`platform: "browser"`、`mainModule.filename: "/game/index.html"`、`cwd()`、`argv`、`env`、`versions`、`exit()`、`nextTick()`）。
   - **個別パッチに回す範囲**：`child_process`、`net`、`http`、`https`、`dgram`、`tls`、`crypto`、`zlib`、`worker_threads`、ネイティブ `.node` アドオン（共通パッチの `require()` は明確なエラーを投げる）、ゲームフォルダ実体の一覧取得（ホスト側一覧 API は持たないため `readdir` はメモリ仮想 FS の内容のみ返す）、ゲームフォルダ外（`/game` 外）のホスト FS アクセス（読み取りは `false` / `ENOENT`、書き込みは `EACCES`）、コールバック形式の非同期 `fs.*`。
-- `overlay/` は、ゲーム側の DOM や入力処理への影響が最小限になるように作る（ゲームのキー入力を横取りしないなど）。具体的な振る舞いは実装時に決める。
+- `overlay/` の具体的な振る舞いは以下とする。
+  - **実装方式**：React / shadcn/ui / Tailwind CSS を使わず、純粋な DOM と Shadow DOM（`mode: "open"`、非対応環境では通常コンテナにフォールバック）で構成し、ゲーム側の CSS と互いに干渉させない。
+  - **配置と見た目**：画面右上に `env(safe-area-inset-top)` / `env(safe-area-inset-right)` を考慮した半透明の小さなメニュートグルボタン（44×44 CSS px 以上のタップ領域、`position: fixed`、`z-index: 2147483647`）を常時控えめに表示する。外側のルート要素は `pointer-events: none` とし、操作要素（トグルボタンと展開パネル）のみ `pointer-events: auto` とする。
+  - **2段階の操作**：トグルボタンのタップで「ライブラリへ戻る」と「閉じる」を持つ小さなパネルを展開する（プレイ端末での誤タップ離脱を防ぐため 1 タップ即遷移にしない）。「ライブラリへ戻る」でトップレベル遷移（`/`）し、「閉じる」または再タップでパネルを閉じてフォーカスを解除（`blur()`）する。
+  - **入力非干渉**：`window` / `document` にキー入力やタッチ・ポインタ・マウス入力のリスナーを一切登録しない（初期マウント用の `{ once: true }` の `DOMContentLoaded` のみ許可）。オーバーレイの操作要素上で発生したマウス・タッチ・ポインタ・ホイール・キーイベントのみ `stopPropagation()` で止め、`touchstart` 等に `preventDefault()` は呼ばない（RPG ツクール MV/MZ の `TouchInput` が `document` 上で `touchstart` を処理してゲーム側タップを誤発火したり iPad Safari の `click` を抑止したりするのを防ぐ）。
+  - **冪等性**：同一ドキュメントへの重複マウントを防ぐ。
 
 ## 検査可能なルール（AEL 化の候補）
 

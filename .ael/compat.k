@@ -129,6 +129,7 @@ ael.Component("compat_overlay") {
         ael.Forbid(ref.component("compat_nwjs")) {per = [ref.decision("compat_concern_isolation")]},
         ael.Forbid(ref.component("compat_bootstrap")) {per = [ref.decision("compat_concern_isolation")]},
     ]
+    preserves = [ref.invariant("overlay_non_intrusive")]
 }
 
 impl.Bind(ref.component("compat_bootstrap")) {owns = [impl.glob("packages/compat/src/bootstrap/**")]}
@@ -174,6 +175,13 @@ ael.Invariant("nwjs_readonly_virtual_fs") {
     ]
 }
 
+ael.Invariant("overlay_non_intrusive") {
+    title = "Overlay never intercepts game input"
+    statement = "The overlay renders inside an isolated Shadow DOM with zero global input listeners and stops propagation only on its own controls."
+    category = "safety"
+    scope = [ref.component("compat_overlay")]
+}
+
 impl.Bind(ref.invariant("compat_fixed_order_no_detect")) {
     verified_by = [
         impl.symbol("bootstrapcompat_r0015_1_r0015_2_r0015_3::applies_nwjs_storage_overlay_in_fixed_order_for_mv_and_mz", file="packages/compat/src/bootstrap/bootstrap.test.ts"),
@@ -194,5 +202,14 @@ impl.Bind(ref.invariant("nwjs_readonly_virtual_fs")) {
     verified_by = [
         impl.symbol("compat_nwjs_mv_replacements::provides_process_nw_gui_path_os_and_read_only_http_virtual_fs", file="packages/compat/src/nwjs/nwjs.test.ts"),
         impl.symbol("compat_nwjs_mz_replacements::exposes_nw_process_fs_promises_and_fs_promises_backed_by_fetch", file="packages/compat/src/nwjs/nwjs.test.ts"),
+    ]
+}
+
+impl.Bind(ref.invariant("overlay_non_intrusive")) {
+    verified_by = [
+        impl.symbol("compat_overlay::mounts_shadow_dom_overlay_lazily_on_domcontentloaded_without_attaching_any_global_input_listeners", file="packages/compat/src/overlay/overlay.test.ts"),
+        impl.symbol("compat_overlay::is_idempotent_across_repeated_applyoverlaypatch_invocations", file="packages/compat/src/overlay/overlay.test.ts"),
+        impl.symbol("compat_overlay::isolates_pointer_touch_and_key_events_on_overlay_controls_without_calling_preventdefault", file="packages/compat/src/overlay/overlay.test.ts"),
+        impl.symbol("compat_overlay::opens_menu_on_toggle_blurs_on_close_and_navigates_to_library_root_on_return_click", file="packages/compat/src/overlay/overlay.test.ts"),
     ]
 }
