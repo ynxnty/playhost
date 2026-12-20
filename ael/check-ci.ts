@@ -9,7 +9,8 @@ export interface CheckResult {
 
 function extractTopLevelSection(content: string, key: string): string {
   const lines = content.split(/\r?\n/);
-  const startIdx = lines.findIndex((line) => line.trimEnd() === `${key}:`);
+  const keyPattern = new RegExp(`^${key}:\\s*(?:#.*)?$`);
+  const startIdx = lines.findIndex((line) => keyPattern.test(line));
   if (startIdx === -1) {
     return "";
   }
@@ -48,29 +49,60 @@ function extractIndentedSubBlock(
   return blockLines.join("\n");
 }
 
+function stripComment(line: string): string {
+  return line.replace(/\s+#.*$/, "").trim();
+}
+
 function hasPushToMain(onSection: string): boolean {
   const pushBlock = extractIndentedSubBlock(onSection, 2, "push");
   if (pushBlock === null) {
     return false;
   }
-  return (
-    /branches:\s*\[[^\]]*\bmain\b[^\]]*\]/.test(pushBlock) ||
-    /branches:\s*\n(?:\s*-\s*.*\n)*\s*-\s*main\b/.test(`${pushBlock}\n`)
-  );
+  const lines = pushBlock
+    .split(/\r?\n/)
+    .map(stripComment)
+    .filter((l) => l.length > 0 && !l.startsWith("#"));
+  const branchesIdx = lines.findIndex((l) => l.startsWith("branches:"));
+  if (branchesIdx === -1) {
+    // No branches filter means push triggers on all branches including main.
+    return true;
+  }
+  const branchesLine = lines[branchesIdx] ?? "";
+  const inlineMatch = branchesLine.match(/^branches:\s*\[([^\]]*)\]$/);
+  if (inlineMatch?.[1] !== undefined) {
+    const items = inlineMatch[1]
+      .split(",")
+      .map((s) => s.trim().replace(/^["']|["']$/g, ""));
+    return items.includes("main");
+  }
+  for (let i = branchesIdx + 1; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
+    if (!line.startsWith("-")) {
+      break;
+    }
+    const item = line
+      .slice(1)
+      .trim()
+      .replace(/^["']|["']$/g, "");
+    if (item === "main") {
+      return true;
+    }
+  }
+  return false;
 }
 
 function findJobBlockRunningAel(jobsSection: string): string | null {
   const lines = jobsSection.split(/\r?\n/);
   const jobNames: string[] = [];
   for (const line of lines) {
-    const match = line.match(/^ {2}([A-Za-z0-9_-]+):\s*$/);
+    const match = line.match(/^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/);
     if (match?.[1]) {
       jobNames.push(match[1]);
     }
   }
   for (const name of jobNames) {
     const body = extractIndentedSubBlock(jobsSection, 2, name);
-    if (body && /(?:^|\s)run:\s*(?:\.\/)?AEL\.sh\b/m.test(body)) {
+    if (body && /(?:^|\s)run:\s*(?:\.\/)?AEL\.sh(?:\s|$)/m.test(body)) {
       return body;
     }
   }
@@ -105,10 +137,17 @@ export function checkCiWorkflow(options: {
   const aelJobBlock = findJobBlockRunningAel(jobsSection);
   if (!aelJobBlock) {
     errors.push("[R0009-2] CI workflow must have a job that executes ./AEL.sh");
-  } else if (/continue-on-error:\s*true\b/.test(aelJobBlock)) {
-    errors.push(
-      "[R0009-2] The job running AEL.sh must not set continue-on-error: true",
-    );
+  } else {
+    if (/continue-on-error:\s*true\b/.test(aelJobBlock)) {
+      errors.push(
+        "[R0009-2] The job running AEL.sh must not set continue-on-error: true",
+      );
+    }
+    if (/run:\s*(?:\.\/)?AEL\.sh[^\n]*\|\|\s*true\b/.test(aelJobBlock)) {
+      errors.push(
+        "[R0009-2] The step running AEL.sh must not swallow failures with `|| true`",
+      );
+    }
   }
 
   return {

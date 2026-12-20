@@ -106,4 +106,39 @@ jobs:
       ),
     ).toBe(true);
   });
+
+  test("handles main-backup bypass, quoted main, and swallowed || true failures", () => {
+    const backupBranch = createWorkflow(`name: CI
+on:
+  pull_request:
+  push:
+    branches: [main-backup]
+jobs:
+  ael:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./AEL.sh
+`);
+    expect(
+      checkCiWorkflow({ workflowPath: backupBranch }).errors.some((e) =>
+        e.includes("main"),
+      ),
+    ).toBe(true);
+
+    const quotedMain = createWorkflow(`name: CI
+on:
+  pull_request:
+  push:
+    branches:
+      - "main"
+jobs:
+  ael:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./AEL.sh || true
+`);
+    const quotedResult = checkCiWorkflow({ workflowPath: quotedMain });
+    expect(quotedResult.errors.some((e) => e.includes("main"))).toBe(false);
+    expect(quotedResult.errors.some((e) => e.includes("|| true"))).toBe(true);
+  });
 });
