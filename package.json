@@ -7,10 +7,13 @@
   "scripts": {
     "build:compat": "bun run --cwd packages/compat build",
     "build:web": "bun run --cwd packages/web build",
+    "build:bin": "bun run build:compat && bun run build:web && bun scripts/build-bin.ts",
+    "serve": "bun scripts/playhost.ts serve",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/contract/tsconfig.json && tsc --noEmit -p packages/host/tsconfig.json && tsc --noEmit -p packages/web/tsconfig.json && tsc --noEmit -p packages/compat/tsconfig.json",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "bun test scripts/checks packages",
+    "test:bin": "bun scripts/test-bin.ts",
     "test:e2e": "node ./node_modules/@playwright/test/cli.js test",
     "check:ael": "ael check --strict",
     "check:fsd": "bun run --cwd packages/web check:fsd",
