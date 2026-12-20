@@ -181,6 +181,7 @@ function createFakeEnv(options?: {
     body: FakeNode | null;
     documentElement: FakeNode;
     readyState: "loading" | "interactive" | "complete";
+    getElementById(id: string): OverlayElementLike | null;
   } = {
     body,
     documentElement,
