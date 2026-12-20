@@ -18,6 +18,6 @@ echo "==> [R0014-2, R0014-3] Running dependency-cruiser"
 bunx --bun depcruise packages --config .dependency-cruiser.cjs
 
 echo "==> [R0014-2] Running ast-grep"
-bunx ast-grep scan
+bunx --bun ast-grep scan
 
 echo "AEL: ALL CHECKS PASSED"

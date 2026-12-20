@@ -87,7 +87,7 @@
   "R0006-1": {
     "status": "planned",
     "issue": 4,
-    "description": "共通パッチのソースに特定ゲームの識別リテラルを含めない"
+    "description": "共通パッチのソースコードに特定ゲームの識別リテラルを含めない"
   },
   "R0006-2": {
     "status": "planned",
