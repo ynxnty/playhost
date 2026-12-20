@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   ael:
     runs-on: ubuntu-latest
@@ -22,24 +25,31 @@ jobs:
           set -euo pipefail
           AEL_VERSION="v0.3.0"
           ASSET="ael-x86_64-unknown-linux-gnu.tar.gz"
+          EXPECTED_SHA256="77fb50379f891f3ae3923cd16dbd9d64b5da8dfcbc3b19fc58583ac9240c4b4c"
           BASE_URL="https://github.com/0xff-ai/ael/releases/download/${AEL_VERSION}"
           TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
           curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP_DIR}/${ASSET}"
-          curl -fsSL "${BASE_URL}/SHA256SUMS" -o "${TMP_DIR}/SHA256SUMS"
-          (cd "${TMP_DIR}" && grep " ${ASSET}$" SHA256SUMS | sha256sum -c -)
+          echo "${EXPECTED_SHA256}  ${TMP_DIR}/${ASSET}" | sha256sum -c -
           mkdir -p "$HOME/.local/bin"
-          tar -xzf "${TMP_DIR}/${ASSET}" -C "$HOME/.local/bin"
+          tar -xzf "${TMP_DIR}/${ASSET}" -C "$HOME/.local/bin" ael
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          rm -rf "${TMP_DIR}"
       - run: bun install --frozen-lockfile
       - run: node ./node_modules/@playwright/test/cli.js install --with-deps chromium
       - run: bun run build:compat
       - name: Run AEL architecture check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ] && git cat-file -e origin/main:.ael/kcl.mod 2>/dev/null; then
-            ael diff --no-daemon --base origin/main --fail-on-breaking HEAD
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            TARGET_REF="origin/${BASE_REF:-main}"
+            if git cat-file -e "${TARGET_REF}:.ael/kcl.mod" 2>/dev/null; then
+              ael diff --no-daemon --base "${TARGET_REF}" --fail-on-breaking HEAD
+            fi
           fi
+          # Per `ael doc workflow`, --allow-spec-edit lets CI check intentional spec+code PRs together.
           ael check --no-daemon --allow-spec-edit --strict
       - run: bun run check:static
       - run: bun run test:e2e
