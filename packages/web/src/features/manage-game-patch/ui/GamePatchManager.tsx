@@ -1,4 +1,8 @@
-import type { GamePatchOperation, PublicGameSummary } from "@playhost/contract";
+import {
+  type GamePatchOperation,
+  type PublicGameSummary,
+  SafePluginNameSchema,
+} from "@playhost/contract";
 import { Plus, Save, Trash2 } from "lucide-react";
 import {
   type FormEvent,
@@ -47,8 +51,11 @@ export function GamePatchManager({ games }: GamePatchManagerProps) {
   const [selectedGameId, setSelectedGameId] = useState<string>(
     () => games[0]?.id ?? "",
   );
+  const [loadedGameId, setLoadedGameId] = useState<string>("");
   const [operations, setOperations] = useState<OperationEntry[]>([]);
   const nextOpIdRef = useRef(1);
+  const selectedGameIdRef = useRef(selectedGameId);
+  selectedGameIdRef.current = selectedGameId;
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [opType, setOpType] = useState<OpType>("disable_plugin");
@@ -94,6 +101,8 @@ export function GamePatchManager({ games }: GamePatchManagerProps) {
       mountedRef.current && requestIdRef.current === requestId;
 
     setLoading(true);
+    setLoadedGameId("");
+    setOperations([]);
     setFeedback(null);
     try {
       const patch = await fetchGamePatch(gameId);
@@ -105,9 +114,12 @@ export function GamePatchManager({ games }: GamePatchManagerProps) {
             return { id, op };
           }),
         );
+        setLoadedGameId(gameId);
       }
     } catch (error) {
       if (isCurrent()) {
+        setOperations([]);
+        setLoadedGameId("");
         setFeedback({
           kind: "error",
           message:
@@ -138,32 +150,33 @@ export function GamePatchManager({ games }: GamePatchManagerProps) {
     setFeedback(null);
 
     if (opType === "disable_plugin") {
-      const name = pluginName.trim();
-      if (!name) {
+      const parsed = SafePluginNameSchema.safeParse(pluginName);
+      if (!parsed.success) {
         setFeedback({
           kind: "error",
-          message: "プラグイン名を入力してください。",
+          message:
+            "有効なプラグイン名を入力してください（/ \\ % や .. は使えません）。",
         });
         return;
       }
-      appendOperation({ type: "disable_plugin", pluginName: name });
+      appendOperation({ type: "disable_plugin", pluginName: parsed.data });
       setPluginName("");
       return;
     }
 
     if (opType === "set_plugin_params") {
-      const name = pluginName.trim();
+      const parsed = SafePluginNameSchema.safeParse(pluginName);
       const key = paramKey.trim();
-      if (!name || !key) {
+      if (!parsed.success || !key) {
         setFeedback({
           kind: "error",
-          message: "プラグイン名とパラメータ名を入力してください。",
+          message: "有効なプラグイン名とパラメータ名を入力してください。",
         });
         return;
       }
       appendOperation({
         type: "set_plugin_params",
-        pluginName: name,
+        pluginName: parsed.data,
         parameters: { [key]: paramValue },
       });
       setParamKey("");
@@ -172,17 +185,18 @@ export function GamePatchManager({ games }: GamePatchManagerProps) {
     }
 
     if (opType === "replace_plugin_file") {
-      const name = pluginName.trim();
-      if (!name) {
+      const parsed = SafePluginNameSchema.safeParse(pluginName);
+      if (!parsed.success) {
         setFeedback({
           kind: "error",
-          message: "プラグイン名を入力してください。",
+          message:
+            "有効なプラグイン名を入力してください（/ \\ % や .. は使えません）。",
         });
         return;
       }
       appendOperation({
         type: "replace_plugin_file",
-        pluginName: name,
+        pluginName: parsed.data,
         code: scriptCode,
       });
       setPluginName("");
@@ -208,16 +222,22 @@ export function GamePatchManager({ games }: GamePatchManagerProps) {
   };
 
   const handleSave = async () => {
-    if (!selectedGameId) {
+    if (!selectedGameId || loadedGameId !== selectedGameId) {
       return;
     }
+    const savingGameId = selectedGameId;
+    const isCurrentSave = () =>
+      mountedRef.current && selectedGameIdRef.current === savingGameId;
     setSaving(true);
     setFeedback(null);
     try {
-      const outcome = await saveGamePatch(selectedGameId, {
+      const outcome = await saveGamePatch(savingGameId, {
         version: 1,
         operations: operations.map((entry) => entry.op),
       });
+      if (!isCurrentSave()) {
+        return;
+      }
       if (outcome.status === "ok") {
         setOperations(
           outcome.patch.operations.map((op) => {
@@ -234,12 +254,16 @@ export function GamePatchManager({ games }: GamePatchManagerProps) {
       }
       setFeedback({ kind: "error", message: outcome.message });
     } catch {
-      setFeedback({
-        kind: "error",
-        message: "ホストへ接続できませんでした。",
-      });
+      if (isCurrentSave()) {
+        setFeedback({
+          kind: "error",
+          message: "ホストへ接続できませんでした。",
+        });
+      }
     } finally {
-      setSaving(false);
+      if (isCurrentSave()) {
+        setSaving(false);
+      }
     }
   };
 
@@ -359,6 +383,8 @@ export function GamePatchManager({ games }: GamePatchManagerProps) {
               value={pluginName}
               onChange={(event) => setPluginName(event.target.value)}
               placeholder="ExamplePlugin"
+              aria-invalid={feedback?.kind === "error"}
+              aria-describedby={feedback ? "patch-feedback" : undefined}
               disabled={saving}
             />
           </div>
@@ -423,6 +449,8 @@ export function GamePatchManager({ games }: GamePatchManagerProps) {
               value={scriptCode}
               onChange={(event) => setScriptCode(event.target.value)}
               placeholder="// 共通パッチの後に実行されます"
+              aria-invalid={feedback?.kind === "error"}
+              aria-describedby={feedback ? "patch-feedback" : undefined}
               disabled={saving}
               className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
@@ -437,7 +465,7 @@ export function GamePatchManager({ games }: GamePatchManagerProps) {
           <Button
             type="button"
             onClick={() => void handleSave()}
-            disabled={loading || saving}
+            disabled={loading || saving || loadedGameId !== selectedGameId}
             data-testid="patch-save-button"
           >
             <Save className="h-4 w-4" aria-hidden />
