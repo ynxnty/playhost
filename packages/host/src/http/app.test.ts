@@ -290,8 +290,13 @@ describe("host HTTP access control", () => {
       { remoteAddress: "192.168.1.80" },
     );
     expect(listRes.status).toBe(200);
-    const listBody = (await listRes.json()) as { games: { title: string }[] };
+    const listBody = (await listRes.json()) as {
+      games: Record<string, unknown>[];
+    };
     expect(listBody.games.map((g) => g.title)).toEqual(["HTTP MV"]);
+    // Host filesystem paths must never be exposed via LAN-accessible GET /api/library.
+    expect(listBody.games[0]).not.toHaveProperty("folderPath");
+    expect(listBody.games[0]).not.toHaveProperty("contentRootPath");
 
     // Non-MV/MZ folder returns 422.
     const emptyDir = join(root, "empty");

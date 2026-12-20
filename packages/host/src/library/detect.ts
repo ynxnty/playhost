@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { GameEngine } from "@playhost/contract";
-import { isDirectory, pathExists, resolveCanonicalPath } from "../runtime";
+import { isDirectory, isFile, resolveCanonicalPath } from "../runtime";
 
 const MV_CORE_SCRIPT = "js/rpg_core.js";
 const MZ_CORE_SCRIPT = "js/rmmz_core.js";
@@ -30,9 +30,9 @@ function hasRequiredStructure(
   coreScriptRelPath: string,
 ): boolean {
   return (
-    pathExists(join(contentRootPath, "index.html")) &&
-    pathExists(join(contentRootPath, coreScriptRelPath)) &&
-    pathExists(join(contentRootPath, "data", "System.json"))
+    isFile(join(contentRootPath, "index.html")) &&
+    isFile(join(contentRootPath, coreScriptRelPath)) &&
+    isFile(join(contentRootPath, "data", "System.json"))
   );
 }
 
@@ -46,17 +46,20 @@ export function detectGameEngine(folderPath: string): DetectedGame {
     throw new InvalidGameFolderError(canonicalFolder);
   }
 
-  const candidateRoots = [join(canonicalFolder, "www"), canonicalFolder];
-  for (const contentRootPath of candidateRoots) {
+  // MZ always places its core script directly at the game root (no www/).
+  if (hasRequiredStructure(canonicalFolder, MZ_CORE_SCRIPT)) {
+    return {
+      engine: "mz",
+      folderPath: canonicalFolder,
+      contentRootPath: canonicalFolder,
+    };
+  }
+
+  // MV supports both www/-wrapped and flat layouts.
+  const mvCandidates = [join(canonicalFolder, "www"), canonicalFolder];
+  for (const contentRootPath of mvCandidates) {
     if (!isDirectory(contentRootPath)) {
       continue;
-    }
-    if (hasRequiredStructure(contentRootPath, MZ_CORE_SCRIPT)) {
-      return {
-        engine: "mz",
-        folderPath: canonicalFolder,
-        contentRootPath,
-      };
     }
     if (hasRequiredStructure(contentRootPath, MV_CORE_SCRIPT)) {
       return {

@@ -13,5 +13,7 @@ export { generateGameId } from "./game-id";
 export {
   AlreadyRegisteredError,
   createLibraryService,
+  GameFolderOverlapError,
   type LibraryService,
+  toPublicGameSummary,
 } from "./store";

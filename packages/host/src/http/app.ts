@@ -6,9 +6,11 @@ import { Hono } from "hono";
 import type { AccessService } from "../access";
 import {
   AlreadyRegisteredError,
+  GameFolderOverlapError,
   InvalidGameFolderError,
   InvalidSystemJsonError,
   type LibraryService,
+  toPublicGameSummary,
   UnsupportedEngineError,
 } from "../library";
 import {
@@ -76,7 +78,10 @@ export function createHostApp(options: {
       if (!libraryService) {
         return c.json({ error: "not_configured" as const }, 503);
       }
-      return c.json({ games: libraryService.listGames() }, 200);
+      return c.json(
+        { games: libraryService.listGames().map(toPublicGameSummary) },
+        200,
+      );
     })
     .post("/api/library/register", requireLoopback, async (c) => {
       if (!libraryService) {
@@ -84,7 +89,7 @@ export function createHostApp(options: {
       }
       const contentType = c.req.header("content-type") ?? "";
       if (!contentType.toLowerCase().includes("application/json")) {
-        return c.json({ error: "invalid_path" as const }, 400);
+        return c.json({ error: "invalid_content_type" as const }, 415);
       }
       const body = await c.req.json().catch(() => null);
       const parsed = RegisterGameRequestSchema.safeParse(body);
@@ -100,6 +105,9 @@ export function createHostApp(options: {
       } catch (error) {
         if (error instanceof InvalidGameFolderError) {
           return c.json({ error: "invalid_path" as const }, 400);
+        }
+        if (error instanceof GameFolderOverlapError) {
+          return c.json({ error: "data_dir_overlap" as const }, 400);
         }
         if (error instanceof UnsupportedEngineError) {
           return c.json({ error: "unsupported_engine" as const }, 422);

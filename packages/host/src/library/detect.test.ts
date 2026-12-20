@@ -108,5 +108,19 @@ describe("detectGameEngine (R0002-1, R0002-2)", () => {
     expect(() => detectGameEngine(missingSystem)).toThrow(
       UnsupportedEngineError,
     );
+
+    // Directories masquerading as required files must be rejected.
+    const fakeFiles = makeDir("fake-files");
+    mkdirSync(join(fakeFiles, "index.html"), { recursive: true });
+    mkdirSync(join(fakeFiles, "js", "rpg_core.js"), { recursive: true });
+    mkdirSync(join(fakeFiles, "data", "System.json"), { recursive: true });
+    expect(() => detectGameEngine(fakeFiles)).toThrow(UnsupportedEngineError);
+
+    // MZ core script nested under www/ is not a valid MZ layout.
+    const mzWww = makeDir("mz-www");
+    writeSampleFile(mzWww, "www/index.html", "<html></html>");
+    writeSampleFile(mzWww, "www/js/rmmz_core.js", "// mz");
+    writeSampleFile(mzWww, "www/data/System.json", '{"gameTitle":"Bad MZ"}');
+    expect(() => detectGameEngine(mzWww)).toThrow(UnsupportedEngineError);
   });
 });

@@ -13,7 +13,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveDataDir, resolveLibraryFilePath } from "../runtime";
 import { UnsupportedEngineError } from "./detect";
-import { AlreadyRegisteredError, createLibraryService } from "./store";
+import {
+  AlreadyRegisteredError,
+  createLibraryService,
+  GameFolderOverlapError,
+} from "./store";
 
 const tempDirs: string[] = [];
 const readOnlyRoots: string[] = [];
@@ -161,5 +165,23 @@ describe("createLibraryService (R0001-1, R0001-2, R0008-2)", () => {
 
     expect(registered.title).toBe("RO");
     expect(snapshotTree(gameDir)).toEqual(before);
+  });
+
+  test("rejects registering a folder overlapping dataDir and duplicate www/ root (R0001-2)", async () => {
+    const parent = makeTempDir("overlap-parent");
+    const dataDir = resolveDataDir({ overrideDir: join(parent, "data") });
+    createSampleGame(parent, "mz", "Encloses Data");
+
+    const mvWww = createSampleGame(makeTempDir("dup-www"), "mv-www", "Dup MV");
+    const service = await createLibraryService({ dataDir });
+
+    await expect(service.registerByPath(parent)).rejects.toThrow(
+      GameFolderOverlapError,
+    );
+
+    await service.registerByPath(mvWww);
+    await expect(service.registerByPath(join(mvWww, "www"))).rejects.toThrow(
+      AlreadyRegisteredError,
+    );
   });
 });
