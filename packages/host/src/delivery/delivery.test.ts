@@ -143,6 +143,11 @@ describe("createDeliveryService (R0001-3, R0006-3, R0012-3)", () => {
       "console.log(1);",
       "utf8",
     );
+    writeFileSync(
+      join(webDistDir, "assets", "apple-touch-icon.png"),
+      "png",
+      "utf8",
+    );
     writeFileSync(join(webDistDir, "assets", "icon-192.png"), "png", "utf8");
     writeFileSync(join(outer, "secret.txt"), "nope", "utf8");
 
@@ -170,6 +175,11 @@ describe("createDeliveryService (R0001-3, R0006-3, R0012-3)", () => {
     const unhashedIcon = await delivery.serveWebAsset("assets/icon-192.png");
     expect(unhashedIcon?.contentType).toBe("image/png");
     expect(unhashedIcon?.cacheControl).toBe("no-cache");
+    const touchIcon = await delivery.serveWebAsset(
+      "assets/apple-touch-icon.png",
+    );
+    expect(touchIcon?.contentType).toBe("image/png");
+    expect(touchIcon?.cacheControl).toBe("no-cache");
 
     expect(await delivery.serveWebAsset("../secret.txt")).toBeNull();
     expect(await delivery.serveWebAsset("")).toBeNull();
