@@ -65,23 +65,23 @@
     "description": "ゲームフォルダ不在時は「行方不明」に変更するだけでデータを消さない"
   },
   "R0005-1": {
-    "status": "planned",
-    "issue": 7,
+    "status": "enforced",
+    "check": "unit:access-allowlist",
     "description": "PIN 免除ルートは明示的な許可リストのみ"
   },
   "R0005-2": {
-    "status": "planned",
-    "issue": 7,
+    "status": "enforced",
+    "check": "ast-grep+pkg:R0005-2",
     "description": "グローバル公開・UPnP・トンネルなど LAN 外へ出る仕組みを持たない"
   },
   "R0005-3": {
-    "status": "planned",
-    "issue": 7,
+    "status": "enforced",
+    "check": "ast-grep+unit:R0005-3",
     "description": "ループバック判定は接続元アドレスのみで行いヘッダーを信用しない"
   },
   "R0005-4": {
-    "status": "planned",
-    "issue": 7,
+    "status": "enforced",
+    "check": "unit:pin-lockout",
     "description": "PIN 照合の連続失敗ロックは照合経路の手前で必ず評価する"
   },
   "R0006-1": {

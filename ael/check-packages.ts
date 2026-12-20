@@ -54,6 +54,25 @@ const DEP_FIELDS = [
   "optionalDependencies",
 ] as const;
 
+const FORBIDDEN_HOST_EXPOSURE_PACKAGES = [
+  "nat-upnp",
+  "upnp-client",
+  "nat-pmp",
+  "ngrok",
+  "@ngrok/",
+  "localtunnel",
+  "cloudflared",
+  "bore",
+] as const;
+
+function isForbiddenExposurePackage(depName: string): boolean {
+  return FORBIDDEN_HOST_EXPOSURE_PACKAGES.some((forbidden) =>
+    forbidden.endsWith("/")
+      ? depName.startsWith(forbidden)
+      : depName === forbidden,
+  );
+}
+
 export interface CheckResult {
   errors: string[];
   warnings: string[];
@@ -119,6 +138,12 @@ export function checkPackages(options: { rootDir: string }): CheckResult {
       for (const [depName, specifier] of Object.entries(
         deps as Record<string, unknown>,
       )) {
+        if (pkg === "host" && isForbiddenExposurePackage(depName)) {
+          errors.push(
+            `[R0005-2] packages/host/package.json (${field}) must not depend on external exposure package ${depName}`,
+          );
+          continue;
+        }
         const target = resolveTargetPackage(depName, specifier);
         const isPlayhostPkg = depName.startsWith("@playhost/");
         if (!target && !isPlayhostPkg) {
@@ -137,7 +162,7 @@ export function checkPackages(options: { rootDir: string }): CheckResult {
   return {
     errors,
     warnings: [],
-    summary: `Packages check: ${EXPECTED_PACKAGES.length} packages verified (R0014-1, R0014-2, R0014-3)`,
+    summary: `Packages check: ${EXPECTED_PACKAGES.length} packages verified (R0005-2, R0014-1, R0014-2, R0014-3)`,
   };
 }
 

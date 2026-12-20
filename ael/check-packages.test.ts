@@ -150,4 +150,21 @@ describe("checkPackages", () => {
     expect(result.errors.some((e) => e.includes("R0014-2"))).toBe(true);
     expect(result.errors.some((e) => e.includes("R0014-3"))).toBe(true);
   });
+
+  test("rejects UPnP or tunnel packages in host manifest (R0005-2)", () => {
+    const rootDir = createWorkspace(
+      validWorkspace({
+        host: {
+          name: "@playhost/host",
+          dependencies: {
+            "@playhost/contract": "workspace:*",
+            "nat-upnp": "^2.0.0",
+            "@ngrok/ngrok": "^1.0.0",
+          },
+        },
+      }),
+    );
+    const result = checkPackages({ rootDir });
+    expect(result.errors.filter((e) => e.includes("R0005-2")).length).toBe(2);
+  });
 });

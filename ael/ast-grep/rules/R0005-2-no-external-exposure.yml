@@ -1,0 +1,41 @@
+id: R0005-2-no-external-exposure
+language: TypeScript
+severity: error
+message: "R0005-2: Host must not use UPnP, NAT traversal, or tunneling libraries"
+files:
+  - "packages/host/**/*.ts"
+rule:
+  any:
+    - all:
+        - kind: import_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"](@ngrok/[^/''"]+|nat-upnp|upnp-client|nat-pmp|ngrok|localtunnel|cloudflared|bore)(/|$|[''"])'
+    - all:
+        - kind: export_statement
+        - has:
+            field: source
+            kind: string
+            regex: '^[''"](@ngrok/[^/''"]+|nat-upnp|upnp-client|nat-pmp|ngrok|localtunnel|cloudflared|bore)(/|$|[''"])'
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+            - has:
+                field: function
+                kind: member_expression
+                regex: "^import\\.meta\\.require$"
+        - has:
+            field: arguments
+            has:
+              any:
+                - kind: string
+                - kind: template_string
+              regex: '^[''"`](@ngrok/[^/''"`]+|nat-upnp|upnp-client|nat-pmp|ngrok|localtunnel|cloudflared|bore)(/|$|[''"`])'
