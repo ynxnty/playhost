@@ -1,0 +1,13 @@
+id: R0005-3-no-forwarded-headers
+language: TypeScript
+severity: error
+message: "R0005-3: Host must not read or trust proxy forwarding headers for loopback checks"
+files:
+  - "packages/host/src/**/*.ts"
+ignores:
+  - "packages/host/src/**/*.test.ts"
+rule:
+  any:
+    - kind: string
+    - kind: template_string
+  regex: "(?i)(x-forwarded-for|x-real-ip|cf-connecting-ip|true-client-ip|x-client-ip|\\bforwarded\\b)"
