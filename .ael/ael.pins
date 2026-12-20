@@ -80,6 +80,26 @@
         }
       }
     },
+    "invariant.overlay_non_intrusive": {
+      "verifier_symbols": {
+        "packages::compat::src::overlay::overlay.test::compat_overlay::is_idempotent_across_repeated_applyoverlaypatch_invocations": {
+          "file": "packages/compat/src/overlay/overlay.test.ts",
+          "body_hash": "efce65dd477892ec5a04bd1134040554b821599f35982e8253061fcf003d34c9"
+        },
+        "packages::compat::src::overlay::overlay.test::compat_overlay::isolates_pointer_touch_and_key_events_on_overlay_controls_without_calling_preventdefault": {
+          "file": "packages/compat/src/overlay/overlay.test.ts",
+          "body_hash": "cb0fc6445aecf96ebd64709e90e23e9077171a1acd9707fa16d00c12727f3714"
+        },
+        "packages::compat::src::overlay::overlay.test::compat_overlay::mounts_shadow_dom_overlay_lazily_on_domcontentloaded_without_attaching_any_global_input_listeners": {
+          "file": "packages/compat/src/overlay/overlay.test.ts",
+          "body_hash": "b6a4994a1f57416f52a5084faa90a5d8c1c02ebe67c9bfccfbbe317b7fd6f66a"
+        },
+        "packages::compat::src::overlay::overlay.test::compat_overlay::opens_menu_on_toggle_blurs_on_close_and_navigates_to_library_root_on_return_click": {
+          "file": "packages/compat/src/overlay/overlay.test.ts",
+          "body_hash": "0bc2f5e4099b46bcc19f690f4455099b263381e6a92521a60d2a19bcdf9e118f"
+        }
+      }
+    },
     "invariant.patch_injection_order": {
       "verifier_symbols": {
         "packages::host::src::delivery::delivery.test::createdeliveryservice_r0001_3_r0006_3_r0012_3::serves_mv_index_html_with_common_game_patch_order_and_exact_encrypted_asset_bytes": {
