@@ -10,7 +10,7 @@ import {
   statSync,
   watch,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { expandHomePath } from "./data-dir";
 
 export function pathExists(targetPath: string): boolean {
@@ -161,6 +161,77 @@ export async function readTextFile(filePath: string): Promise<string | null> {
     return null;
   }
   return file.text();
+}
+
+export async function readBinaryFile(
+  filePath: string,
+): Promise<Uint8Array | null> {
+  const file = Bun.file(filePath);
+  if (!(await file.exists())) {
+    return null;
+  }
+  return file.bytes();
+}
+
+export function resolveContainedFile(
+  rootDir: string,
+  relativeRequestPath: string,
+): string | null {
+  if (
+    relativeRequestPath.includes("\0") ||
+    relativeRequestPath.includes("\\")
+  ) {
+    return null;
+  }
+
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(relativeRequestPath);
+  } catch {
+    return null;
+  }
+  if (
+    decoded.includes("\0") ||
+    decoded.includes("\\") ||
+    /%2e/i.test(decoded) ||
+    /%5c/i.test(decoded)
+  ) {
+    return null;
+  }
+
+  const trimmed = decoded.replace(/^\/+/, "");
+  const segments = trimmed.split("/").filter((s) => s.length > 0);
+  if (segments.includes("..")) {
+    return null;
+  }
+
+  const canonicalRoot = resolveCanonicalPath(rootDir);
+  if (!isDirectory(canonicalRoot)) {
+    return null;
+  }
+
+  const candidate = resolve(canonicalRoot, ...segments);
+  if (!isFile(candidate)) {
+    return null;
+  }
+
+  let realCandidate: string;
+  try {
+    realCandidate = realpathSync(candidate);
+  } catch {
+    return null;
+  }
+
+  const rel = relative(canonicalRoot, realCandidate);
+  if (
+    rel === "" ||
+    rel === ".." ||
+    rel.startsWith(`..${sep}`) ||
+    isAbsolute(rel)
+  ) {
+    return null;
+  }
+  return realCandidate;
 }
 
 export async function readJsonFile<T>(filePath: string): Promise<T | null> {
