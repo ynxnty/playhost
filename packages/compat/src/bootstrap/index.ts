@@ -54,7 +54,7 @@ export function bootstrapCompat(
 
   // R0015-1: Only bootstrap/ coordinates concern modules.
   applyNwjsPatch(config);
-  applyStoragePatch(config);
+  applyStoragePatch(config, targetGlobal);
   applyOverlayPatch(config);
 
   const applied: CompatAppliedState = {
