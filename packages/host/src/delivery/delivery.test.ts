@@ -126,4 +126,47 @@ describe("createDeliveryService (R0001-3, R0006-3, R0012-3)", () => {
     expect(bundle?.contentType).toBe("application/javascript; charset=utf-8");
     expect(bundle?.body.byteLength).toBeGreaterThan(0);
   });
+
+  test("serves built web SPA index and contained static assets with proper cache headers", async () => {
+    const outer = makeTempDir("web-dist");
+    const dataDir = resolveDataDir({ overrideDir: join(outer, "data") });
+    const webDistDir = join(outer, "web-dist");
+    mkdirSync(join(webDistDir, "assets"), { recursive: true });
+    writeFileSync(join(webDistDir, "index.html"), "<html>SPA</html>", "utf8");
+    writeFileSync(
+      join(webDistDir, "manifest.webmanifest"),
+      JSON.stringify({ name: "PlayHost" }),
+      "utf8",
+    );
+    writeFileSync(
+      join(webDistDir, "assets", "app-abc123.js"),
+      "console.log(1);",
+      "utf8",
+    );
+    writeFileSync(join(outer, "secret.txt"), "nope", "utf8");
+
+    const libraryService = await createLibraryService({ dataDir });
+    const delivery = createDeliveryService({
+      libraryService,
+      compatBundlePath: join(outer, "missing.js"),
+      webDistDir,
+    });
+
+    const indexAsset = await delivery.serveWebIndex();
+    expect(indexAsset?.contentType).toBe("text/html; charset=utf-8");
+    expect(indexAsset?.cacheControl).toBe("no-store");
+
+    const manifest = await delivery.serveWebAsset("manifest.webmanifest");
+    expect(manifest?.contentType).toBe(
+      "application/manifest+json; charset=utf-8",
+    );
+    expect(manifest?.cacheControl).toBe("no-cache");
+
+    const hashedJs = await delivery.serveWebAsset("assets/app-abc123.js");
+    expect(hashedJs?.contentType).toBe("application/javascript; charset=utf-8");
+    expect(hashedJs?.cacheControl).toBe("public, max-age=31536000, immutable");
+
+    expect(await delivery.serveWebAsset("../secret.txt")).toBeNull();
+    expect(await delivery.serveWebAsset("")).toBeNull();
+  });
 });
