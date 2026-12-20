@@ -1,0 +1,129 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createLibraryService } from "../library";
+import { resolveDataDir } from "../runtime";
+import { COMPAT_BUNDLE_URL_PATH, createDeliveryService } from "./service";
+
+const tempDirs: string[] = [];
+
+function makeTempDir(label: string): string {
+  const dir = mkdtempSync(join(tmpdir(), `playhost-delivery-${label}-`));
+  tempDirs.push(dir);
+  return realpathSync(dir);
+}
+
+function createSampleMvGame(root: string): {
+  encryptedBytes: Uint8Array;
+  secretFile: string;
+} {
+  const contentRoot = join(root, "game");
+  mkdirSync(join(contentRoot, "js"), { recursive: true });
+  mkdirSync(join(contentRoot, "data"), { recursive: true });
+  mkdirSync(join(contentRoot, "img", "titles1"), { recursive: true });
+
+  writeFileSync(
+    join(contentRoot, "index.html"),
+    `<!DOCTYPE html><html><head><title>MV</title></head><body><script src="js/main.js"></script></body></html>`,
+    "utf8",
+  );
+  writeFileSync(join(contentRoot, "js", "rpg_core.js"), "// mv", "utf8");
+  writeFileSync(join(contentRoot, "js", "main.js"), "// main", "utf8");
+  writeFileSync(
+    join(contentRoot, "data", "System.json"),
+    JSON.stringify({ gameTitle: "Delivery MV", hasEncryptedImages: true }),
+    "utf8",
+  );
+  const encryptedBytes = new Uint8Array([
+    0x52, 0x50, 0x47, 0x4d, 0x56, 0x00, 0x00, 0x00, 0xde, 0xad, 0xbe, 0xef,
+  ]);
+  writeFileSync(
+    join(contentRoot, "img", "titles1", "Title.rpgmvp"),
+    encryptedBytes,
+  );
+  const secretFile = join(root, "secret.txt");
+  writeFileSync(secretFile, "top-secret", "utf8");
+  symlinkSync(secretFile, join(contentRoot, "escape.txt"));
+  return { encryptedBytes, secretFile };
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+describe("createDeliveryService (R0001-3, R0006-3, R0012-3)", () => {
+  test("serves MV index.html with common -> game patch order and exact encrypted asset bytes", async () => {
+    const outer = makeTempDir("outer");
+    const dataDir = resolveDataDir({ overrideDir: join(outer, "data") });
+    const { encryptedBytes } = createSampleMvGame(outer);
+    const libraryService = await createLibraryService({ dataDir });
+    const game = await libraryService.registerByPath(join(outer, "game"));
+    const compatBundlePath = resolve(
+      import.meta.dir,
+      "..",
+      "..",
+      "..",
+      "compat",
+      "dist",
+      "compat.iife.js",
+    );
+
+    const delivery = createDeliveryService({
+      libraryService,
+      compatBundlePath,
+      resolveGamePatchScripts: () => [
+        { inlineCode: "window.__CUSTOM_PATCH__ = 1;" },
+      ],
+    });
+
+    const htmlRes = await delivery.serveGameAsset(game.id, "/");
+    expect(htmlRes).not.toBeNull();
+    expect(htmlRes?.contentType).toBe("text/html; charset=utf-8");
+    expect(htmlRes?.cacheControl).toBe("no-store");
+    const html = new TextDecoder().decode(htmlRes?.body);
+    expect(html.indexOf(COMPAT_BUNDLE_URL_PATH)).toBeLessThan(
+      html.indexOf("window.__CUSTOM_PATCH__"),
+    );
+    expect(html.indexOf("window.__CUSTOM_PATCH__")).toBeLessThan(
+      html.indexOf("js/main.js"),
+    );
+
+    const imgRes = await delivery.serveGameAsset(
+      game.id,
+      "img/titles1/Title.rpgmvp",
+    );
+    expect(imgRes?.contentType).toBe("application/octet-stream");
+    expect(imgRes?.body).toEqual(encryptedBytes);
+
+    // Path traversal and symlink escape return null.
+    expect(await delivery.serveGameAsset(game.id, "../secret.txt")).toBeNull();
+    expect(
+      await delivery.serveGameAsset(game.id, "%2e%2e/secret.txt"),
+    ).toBeNull();
+    expect(await delivery.serveGameAsset(game.id, "escape.txt")).toBeNull();
+
+    // Missing game returns null.
+    rmSync(join(outer, "game"), { recursive: true, force: true });
+    await libraryService.reconcileMissingGames();
+    expect(await delivery.serveGameAsset(game.id, "/")).toBeNull();
+
+    // Compat bundle served as static JS bytes.
+    const bundle = await delivery.serveCompatBundle();
+    expect(bundle).not.toBeNull();
+    expect(bundle?.contentType).toBe("application/javascript; charset=utf-8");
+    expect(bundle?.body.byteLength).toBeGreaterThan(0);
+  });
+});
