@@ -76,7 +76,7 @@
         },
         "packages::compat::src::nwjs::nwjs.test::compat_nwjs_mz_replacements::exposes_nw_process_fs_promises_and_fs_promises_backed_by_fetch": {
           "file": "packages/compat/src/nwjs/nwjs.test.ts",
-          "body_hash": "058ecfd1d84b8fdf5b14e5db7de688b96314d04493d1cf220830fb52809805e8"
+          "body_hash": "a2465244c6d1b05b8a21cf194e74e7124e63836c2dcec6d13e50b30954c5624b"
         }
       }
     },

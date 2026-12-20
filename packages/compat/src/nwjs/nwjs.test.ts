@@ -156,7 +156,7 @@ describe("compat/nwjs MV replacements", () => {
 
 describe("compat/nwjs MZ replacements", () => {
   test("exposes nw.process, fs.promises, and fs/promises backed by fetch", async () => {
-    const mockFetch = async (url: string, init?: { method?: string }) => {
+    const mockFetch = async (url: string, _init?: { method?: string }) => {
       if (url === "/games/mz_01/data/System.json") {
         return {
           ok: true,
@@ -164,7 +164,9 @@ describe("compat/nwjs MZ replacements", () => {
           text: async () => '{"gameTitle":"Demo MZ"}',
           arrayBuffer: async () =>
             new TextEncoder().encode('{"gameTitle":"Demo MZ"}').buffer,
-          headers: { get: (n: string) => (n === "Content-Length" ? "23" : null) },
+          headers: {
+            get: (n: string) => (n === "Content-Length" ? "23" : null),
+          },
         };
       }
       return {
