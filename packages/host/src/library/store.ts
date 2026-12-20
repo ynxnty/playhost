@@ -3,16 +3,22 @@ import {
   LibraryListResponseSchema,
   type PublicGameSummary,
   type RegisteredGame,
+  type RelinkCandidate,
 } from "@playhost/contract";
 import {
   isOverlappingPath,
+  listSubdirectories,
   readJsonFile,
   resolveDataDir,
   resolveLibraryFilePath,
   writeJsonFile,
 } from "../runtime";
 import { detectGameEngine } from "./detect";
-import { extractFingerprint, InvalidSystemJsonError } from "./fingerprint";
+import {
+  extractFingerprint,
+  InvalidSystemJsonError,
+  matchesFingerprint,
+} from "./fingerprint";
 import { generateGameId } from "./game-id";
 
 export class AlreadyRegisteredError extends Error {
@@ -31,6 +37,21 @@ export class GameFolderOverlapError extends Error {
   }
 }
 
+export class GameNotFoundError extends Error {
+  constructor(gameId: string) {
+    super(`Game not found: "${gameId}"`);
+    this.name = "GameNotFoundError";
+  }
+}
+
+export interface DropFolderScanResult {
+  registeredIds: string[];
+  autoRelinkedIds: string[];
+  markedMissingIds: string[];
+  restoredIds: string[];
+  pendingCandidates: RelinkCandidate[];
+}
+
 export function toPublicGameSummary(game: RegisteredGame): PublicGameSummary {
   return {
     id: game.id,
@@ -46,6 +67,25 @@ export interface LibraryService {
   listGames: () => RegisteredGame[];
   getGame: (gameId: string) => RegisteredGame | undefined;
   registerByPath: (folderPath: string) => Promise<RegisteredGame>;
+  reconcileMissingGames: () => Promise<{
+    markedMissingIds: string[];
+    restoredIds: string[];
+  }>;
+  scanDropFolder: (dropFolderPath: string) => Promise<DropFolderScanResult>;
+  getPendingRelinkCandidates: () => RelinkCandidate[];
+  relinkGame: (options: {
+    gameId: string;
+    folderPath: string;
+  }) => Promise<RegisteredGame>;
+}
+
+async function readSystemJson(contentRootPath: string): Promise<unknown> {
+  const systemJsonPath = join(contentRootPath, "data", "System.json");
+  try {
+    return await readJsonFile<unknown>(systemJsonPath);
+  } catch {
+    throw new InvalidSystemJsonError("System.json is not valid JSON");
+  }
 }
 
 export async function createLibraryService(options?: {
@@ -64,6 +104,7 @@ export async function createLibraryService(options?: {
   const games: RegisteredGame[] = existing
     ? LibraryListResponseSchema.parse(existing).games
     : [];
+  const pendingCandidates = new Map<string, RelinkCandidate>();
 
   let writeChain = Promise.resolve();
 
@@ -76,9 +117,40 @@ export async function createLibraryService(options?: {
     return next;
   }
 
+  function reconcileInMemory(): {
+    markedMissingIds: string[];
+    restoredIds: string[];
+  } {
+    const markedMissingIds: string[] = [];
+    const restoredIds: string[] = [];
+    for (const game of games) {
+      let valid = false;
+      try {
+        detectGameEngine(game.folderPath);
+        valid = true;
+      } catch {
+        valid = false;
+      }
+
+      if (!valid && game.status === "available") {
+        // R0004-4: Mark as missing only; never delete registration, saves, or patches.
+        game.status = "missing";
+        markedMissingIds.push(game.id);
+      } else if (valid && game.status === "missing") {
+        game.status = "available";
+        restoredIds.push(game.id);
+      }
+    }
+    return { markedMissingIds, restoredIds };
+  }
+
   return {
-    listGames: () => [...games],
-    getGame: (gameId) => games.find((game) => game.id === gameId),
+    listGames: () => games.map((game) => ({ ...game })),
+    getGame: (gameId) => {
+      const found = games.find((game) => game.id === gameId);
+      return found ? { ...found } : undefined;
+    },
+    getPendingRelinkCandidates: () => [...pendingCandidates.values()],
     registerByPath: (folderPath) =>
       enqueueWrite(async () => {
         const detected = detectGameEngine(folderPath);
@@ -93,18 +165,7 @@ export async function createLibraryService(options?: {
           throw new AlreadyRegisteredError(detected.folderPath);
         }
 
-        const systemJsonPath = join(
-          detected.contentRootPath,
-          "data",
-          "System.json",
-        );
-        let systemJson: unknown;
-        try {
-          systemJson = await readJsonFile<unknown>(systemJsonPath);
-        } catch {
-          throw new InvalidSystemJsonError("System.json is not valid JSON");
-        }
-
+        const systemJson = await readSystemJson(detected.contentRootPath);
         const fingerprint = extractFingerprint(detected.engine, systemJson);
         const registered: RegisteredGame = {
           id: generateGameId(),
@@ -121,7 +182,177 @@ export async function createLibraryService(options?: {
         const nextGames = [...games, registered];
         await writeJsonFile(libraryPath, { games: nextGames });
         games.push(registered);
-        return registered;
+        return { ...registered };
+      }),
+    reconcileMissingGames: () =>
+      enqueueWrite(async () => {
+        const outcome = reconcileInMemory();
+        if (
+          outcome.markedMissingIds.length > 0 ||
+          outcome.restoredIds.length > 0
+        ) {
+          await writeJsonFile(libraryPath, { games });
+        }
+        return outcome;
+      }),
+    scanDropFolder: (dropFolderPath) =>
+      enqueueWrite(async () => {
+        const { markedMissingIds, restoredIds } = reconcileInMemory();
+        const registeredIds: string[] = [];
+        const autoRelinkedIds: string[] = [];
+        pendingCandidates.clear();
+
+        let dirty = markedMissingIds.length > 0 || restoredIds.length > 0;
+        const subdirs = listSubdirectories(dropFolderPath);
+
+        for (const subdir of subdirs) {
+          let detected: ReturnType<typeof detectGameEngine>;
+          try {
+            detected = detectGameEngine(subdir);
+          } catch {
+            continue;
+          }
+          if (isOverlappingPath(detected.folderPath, dataDir)) {
+            continue;
+          }
+          if (
+            games.some(
+              (game) => game.contentRootPath === detected.contentRootPath,
+            )
+          ) {
+            continue;
+          }
+
+          let fingerprint: ReturnType<typeof extractFingerprint>;
+          try {
+            const systemJson = await readSystemJson(detected.contentRootPath);
+            fingerprint = extractFingerprint(detected.engine, systemJson);
+          } catch {
+            continue;
+          }
+
+          const missingMatches = games.filter(
+            (game) =>
+              game.status === "missing" &&
+              matchesFingerprint(game.fingerprint, fingerprint),
+          );
+          const availableMatches = games.filter(
+            (game) =>
+              game.status === "available" &&
+              matchesFingerprint(game.fingerprint, fingerprint),
+          );
+
+          // R0008-3: Auto-relink ONLY when exactly 1 missing game matches and 0 available games match.
+          if (missingMatches.length === 1 && availableMatches.length === 0) {
+            const target = missingMatches[0];
+            if (target) {
+              target.folderPath = detected.folderPath;
+              target.contentRootPath = detected.contentRootPath;
+              target.status = "available";
+              target.fingerprint = fingerprint;
+              target.title = fingerprint.gameTitle;
+              autoRelinkedIds.push(target.id);
+              dirty = true;
+              continue;
+            }
+          }
+
+          if (availableMatches.length > 0) {
+            pendingCandidates.set(detected.folderPath, {
+              folderPath: detected.folderPath,
+              engine: detected.engine,
+              title: fingerprint.gameTitle,
+              candidateGameIds: [
+                ...availableMatches.map((g) => g.id),
+                ...missingMatches.map((g) => g.id),
+              ],
+              reason: "matched_available_game",
+            });
+            continue;
+          }
+
+          if (missingMatches.length > 1) {
+            pendingCandidates.set(detected.folderPath, {
+              folderPath: detected.folderPath,
+              engine: detected.engine,
+              title: fingerprint.gameTitle,
+              candidateGameIds: missingMatches.map((g) => g.id),
+              reason: "multiple_missing_matches",
+            });
+            continue;
+          }
+
+          const registered: RegisteredGame = {
+            id: generateGameId(),
+            title: fingerprint.gameTitle,
+            engine: detected.engine,
+            folderPath: detected.folderPath,
+            contentRootPath: detected.contentRootPath,
+            status: "available",
+            fingerprint,
+            registeredAt: now(),
+            lastPlayedAt: null,
+          };
+          games.push(registered);
+          registeredIds.push(registered.id);
+          dirty = true;
+        }
+
+        if (dirty) {
+          await writeJsonFile(libraryPath, { games });
+        }
+
+        return {
+          registeredIds,
+          autoRelinkedIds,
+          markedMissingIds,
+          restoredIds,
+          pendingCandidates: [...pendingCandidates.values()],
+        };
+      }),
+    relinkGame: ({ gameId, folderPath }) =>
+      enqueueWrite(async () => {
+        const targetIndex = games.findIndex((game) => game.id === gameId);
+        if (targetIndex === -1) {
+          throw new GameNotFoundError(gameId);
+        }
+        const detected = detectGameEngine(folderPath);
+        if (isOverlappingPath(detected.folderPath, dataDir)) {
+          throw new GameFolderOverlapError(detected.folderPath, dataDir);
+        }
+        if (
+          games.some(
+            (game) =>
+              game.id !== gameId &&
+              game.contentRootPath === detected.contentRootPath,
+          )
+        ) {
+          throw new AlreadyRegisteredError(detected.folderPath);
+        }
+
+        const systemJson = await readSystemJson(detected.contentRootPath);
+        const fingerprint = extractFingerprint(detected.engine, systemJson);
+        const existingGame = games[targetIndex];
+        if (!existingGame) {
+          throw new GameNotFoundError(gameId);
+        }
+        const updated: RegisteredGame = {
+          ...existingGame,
+          title: fingerprint.gameTitle,
+          engine: detected.engine,
+          folderPath: detected.folderPath,
+          contentRootPath: detected.contentRootPath,
+          status: "available",
+          fingerprint,
+        };
+
+        const nextGames = games.map((game, idx) =>
+          idx === targetIndex ? updated : game,
+        );
+        await writeJsonFile(libraryPath, { games: nextGames });
+        games[targetIndex] = updated;
+        pendingCandidates.delete(detected.folderPath);
+        return { ...updated };
       }),
   };
 }
