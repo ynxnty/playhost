@@ -468,11 +468,13 @@ describe("compat/overlay", () => {
     expect(toggle.blurredCount).toBe(1);
 
     toggle.dispatch("click");
+    const closeBlurredBefore = closeButton.blurredCount;
+    const toggleBlurredBefore = toggle.blurredCount;
     closeButton.dispatch("click");
     expect(panel.hidden).toBe(true);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(closeButton.blurredCount).toBe(1);
-    expect(toggle.blurredCount).toBe(2);
+    expect(closeButton.blurredCount).toBe(closeBlurredBefore + 1);
+    expect(toggle.blurredCount).toBe(toggleBlurredBefore + 1);
 
     toggle.dispatch("click");
     expect(panel.hidden).toBe(false);

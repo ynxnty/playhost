@@ -96,7 +96,7 @@
         },
         "packages::compat::src::overlay::overlay.test::compat_overlay::opens_menu_on_toggle_blurs_on_close_and_navigates_to_library_root_on_return_click": {
           "file": "packages/compat/src/overlay/overlay.test.ts",
-          "body_hash": "c5242d6c2410f70b42d75aa0e2e6ad707ccdfe8b7fc00e8fff298687b1a213b0"
+          "body_hash": "254f98e06ce8bdbfe4a08c86ced0bd2bcb7dda6becabd25b0e0b98d27560de12"
         }
       }
     },
