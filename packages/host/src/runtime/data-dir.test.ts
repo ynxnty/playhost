@@ -8,6 +8,9 @@ import {
   PLAYHOST_DATA_DIR_ENV,
   resolveDataDir,
   resolveDefaultDropFolder,
+  resolveGamePatchDir,
+  resolveGameSavesDir,
+  resolveLibraryFilePath,
 } from "./data-dir";
 
 const tempDirs: string[] = [];
@@ -131,5 +134,37 @@ describe("isOverlappingPath", () => {
     expect(isOverlappingPath(missingTarget, join(danglingLink, "games"))).toBe(
       true,
     );
+  });
+});
+
+describe("game-ID storage path resolvers (R0001-2, R0008-1)", () => {
+  test("resolves library.json, saves/<gameId>, and patches/<gameId> strictly inside dataDir", () => {
+    const dataDir = makeTempDir();
+    const gameId = "AbCdEfGh_1234-5678";
+
+    expect(resolveLibraryFilePath(dataDir)).toBe(
+      join(resolve(dataDir), "library.json"),
+    );
+    expect(resolveGameSavesDir(gameId, dataDir)).toBe(
+      join(resolve(dataDir), "saves", gameId),
+    );
+    expect(resolveGamePatchDir(gameId, dataDir)).toBe(
+      join(resolve(dataDir), "patches", gameId),
+    );
+  });
+
+  test("rejects folder paths, traversal sequences, and malformed game IDs", () => {
+    const dataDir = makeTempDir();
+    for (const invalidId of [
+      "",
+      "short",
+      "../escape",
+      "/Users/foo/game",
+      "nested/game-id",
+      "game id spaces",
+    ]) {
+      expect(() => resolveGameSavesDir(invalidId, dataDir)).toThrow();
+      expect(() => resolveGamePatchDir(invalidId, dataDir)).toThrow();
+    }
   });
 });
