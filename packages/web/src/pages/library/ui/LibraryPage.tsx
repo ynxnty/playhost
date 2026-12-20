@@ -1,9 +1,14 @@
-import type { PublicGameSummary, RelinkCandidate } from "@playhost/contract";
+import type {
+  HostDiscoveryResponse,
+  PublicGameSummary,
+  RelinkCandidate,
+} from "@playhost/contract";
 import { useNavigate } from "@tanstack/react-router";
 import { Gamepad2, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchLibrary } from "@/entities/game";
 import { fetchAccessStatus } from "@/entities/session";
+import { fetchHostDiscovery } from "@/features/host-discovery";
 import { fetchRelinkCandidates } from "@/features/relink-game";
 import { Alert, AlertDescription, Button } from "@/shared/ui";
 import { HostPanel } from "@/widgets/host-panel";
@@ -13,6 +18,9 @@ export function LibraryPage() {
   const navigate = useNavigate();
   const [games, setGames] = useState<PublicGameSummary[]>([]);
   const [isLoopback, setIsLoopback] = useState(false);
+  const [discovery, setDiscovery] = useState<HostDiscoveryResponse | null>(
+    null,
+  );
   const [relinkCandidates, setRelinkCandidates] = useState<RelinkCandidate[]>(
     [],
   );
@@ -58,13 +66,18 @@ export function LibraryPage() {
       setGames(libraryResult);
 
       if (status.isLoopback) {
-        const candidates = await fetchRelinkCandidates();
+        const [candidates, discoveryInfo] = await Promise.all([
+          fetchRelinkCandidates(),
+          fetchHostDiscovery(),
+        ]);
         if (!isCurrent()) {
           return;
         }
         setRelinkCandidates(candidates);
+        setDiscovery(discoveryInfo);
       } else {
         setRelinkCandidates([]);
+        setDiscovery(null);
       }
     } catch (error) {
       if (!isCurrent()) {
@@ -127,6 +140,7 @@ export function LibraryPage() {
           />
           {isLoopback ? (
             <HostPanel
+              discovery={discovery}
               games={games}
               relinkCandidates={relinkCandidates}
               onChanged={() => void loadData()}

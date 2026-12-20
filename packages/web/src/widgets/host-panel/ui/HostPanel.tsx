@@ -1,4 +1,9 @@
-import type { PublicGameSummary, RelinkCandidate } from "@playhost/contract";
+import type {
+  HostDiscoveryResponse,
+  PublicGameSummary,
+  RelinkCandidate,
+} from "@playhost/contract";
+import { HostDiscoveryCard } from "@/features/host-discovery";
 import { GamePatchManager } from "@/features/manage-game-patch";
 import { RegisterGameForm } from "@/features/register-game";
 import { RelinkCandidatesPanel } from "@/features/relink-game";
@@ -11,12 +16,14 @@ import {
 } from "@/shared/ui";
 
 export interface HostPanelProps {
+  discovery: HostDiscoveryResponse | null;
   games: readonly PublicGameSummary[];
   relinkCandidates: readonly RelinkCandidate[];
   onChanged: () => void;
 }
 
 export function HostPanel({
+  discovery,
   games,
   relinkCandidates,
   onChanged,
@@ -27,6 +34,8 @@ export function HostPanel({
       className="flex flex-col gap-4"
       data-testid="host-panel"
     >
+      {discovery ? <HostDiscoveryCard discovery={discovery} /> : null}
+
       <Card>
         <CardHeader>
           <CardTitle as="h2" className="text-lg">
