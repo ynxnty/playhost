@@ -255,6 +255,13 @@ test.describe("compat/overlay return-to-library E2E (Issue #12)", () => {
     await expect(panel).toBeVisible();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
+    // Escape closes the menu immediately after opening while focus remains on toggle.
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await toggle.click();
+    await expect(panel).toBeVisible();
     const triggersAfterToggle = await page.evaluate(
       () =>
         (globalThis as unknown as { __TRIGGER_COUNT__: number })
@@ -271,6 +278,15 @@ test.describe("compat/overlay return-to-library E2E (Issue #12)", () => {
       return g.document.activeElement?.id === "playhost-overlay-root";
     });
     expect(activeInsideOverlay).toBe(false);
+
+    // Canvas clicks still reach RPG Maker MV after closing the overlay.
+    await page.mouse.click(408, 312);
+    const triggersAfterClose = await page.evaluate(
+      () =>
+        (globalThis as unknown as { __TRIGGER_COUNT__: number })
+          .__TRIGGER_COUNT__,
+    );
+    expect(triggersAfterClose).toBeGreaterThanOrEqual(1);
 
     await toggle.click();
     await expect(panel).toBeVisible();
@@ -366,6 +382,20 @@ test.describe("compat/overlay return-to-library E2E (Issue #12)", () => {
           .__TOUCH_TRIGGERS__,
     );
     expect(afterOverlayTap).toBe(beforeOverlayTap);
+
+    const closeBtn = page.locator(
+      '#playhost-overlay-root button[data-playhost-action="close"]',
+    );
+    const returnBox = await returnBtn.boundingBox();
+    const closeBox = await closeBtn.boundingBox();
+    expect(returnBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(closeBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    // Re-tapping toggle closes the panel cleanly without triggering canvas taps.
+    await toggle.tap();
+    await expect(panel).toBeHidden();
+    await toggle.tap();
+    await expect(panel).toBeVisible();
 
     await returnBtn.tap();
     await page.waitForURL(`${host.info.url}/`);
