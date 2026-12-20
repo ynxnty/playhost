@@ -15,3 +15,23 @@ export {
   type HostSettings,
   HostSettingsSchema,
 } from "./api";
+export {
+  type GameEngine,
+  GameEngineSchema,
+  type GameFingerprint,
+  GameFingerprintSchema,
+  type GameStatus,
+  GameStatusSchema,
+  type LibraryErrorCode,
+  LibraryErrorCodeSchema,
+  type LibraryErrorResponse,
+  LibraryErrorResponseSchema,
+  type LibraryListResponse,
+  LibraryListResponseSchema,
+  type RegisteredGame,
+  RegisteredGameSchema,
+  type RegisterGameRequest,
+  RegisterGameRequestSchema,
+  type RegisterGameResponse,
+  RegisterGameResponseSchema,
+} from "./library";
