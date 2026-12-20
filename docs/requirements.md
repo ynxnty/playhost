@@ -4,7 +4,7 @@
 
 ## 目的
 
-macOS のホスト上にある RPGツクールMV/MZ のゲームを登録し、同じ LAN 内のプレイ端末（ホスト自身、iPad、スマホなど）のブラウザから、いつでもプレイできるようにする。利用者は本人だけで、ツールが扱うゲームデータは第三者に配布しない。
+Windows / macOS のホスト（主対象は Windows）上にある RPGツクールMV/MZ のゲームを登録し、同じ LAN 内のプレイ端末（ホスト自身、Mac、iPad、スマホなど）のブラウザから、いつでもプレイできるようにする。利用者は本人だけで、ツールが扱うゲームデータは第三者に配布しない。
 
 ## スコープ
 
@@ -17,8 +17,8 @@ macOS のホスト上にある RPGツクールMV/MZ のゲームを登録し、�
 | 互換パッチ | 共通パッチと個別パッチの2層 | [0006](adr/0006-two-layer-compat-patch.md) |
 | ゲームの識別 | ゲーム ID と指紋 | [0008](adr/0008-game-identity.md) |
 | アクセス | LAN に公開し、PIN で制限する（ループバックは PIN 不要） | [0005](adr/0005-lan-access-with-pin.md) |
-| データの置き場所 | `~/Library/Application Support/PlayHost/`。ゲーム置き場の初期値は `~/Games/RPGMaker/` | [0010](adr/0010-data-directory-and-drop-folder.md) |
-| ホストの見つけ方 | `<Mac名>.local` の URL を QR コードで案内する | [0011](adr/0011-host-discovery-bonjour-qr.md) |
+| データの置き場所 | Windows: `%LOCALAPPDATA%\PlayHost\`、macOS: `~/Library/Application Support/PlayHost/`。ゲーム置き場の初期値は `~/Games/RPGMaker/` | [0010](adr/0010-data-directory-and-drop-folder.md) |
+| ホストの見つけ方 | `<ホスト名>.local`（Windows 10/11 mDNS / macOS Bonjour）の URL を QR コードで案内する | [0011](adr/0011-host-discovery-bonjour-qr.md) |
 | 実装 | TypeScript + Bun + Hono | [0012](adr/0012-typescript-bun-hono.md) |
 | Web UI | React + Tailwind + shadcn/ui の SPA、Feature-Sliced Design | [0013](adr/0013-web-ui-react-shadcn-fsd.md) |
 | モノレポとホストの構成 | Bun ワークスペースで host / web / compat / contract。ホストはドメインごとのモジュール | [0014](adr/0014-monorepo-and-host-modules.md) |
@@ -36,7 +36,7 @@ macOS のホスト上にある RPGツクールMV/MZ のゲームを登録し、�
 ## 起動
 
 - 最初は CLI で手動で起動する（例：`playhost serve`）。
-- 後から、ログイン時に自動で起動する設定（launchd への登録・解除）を CLI のコマンドとして追加する。
+- ログイン時に自動で起動する設定（Windows: タスクスケジューラ、macOS: launchd）の登録・解除を CLI のコマンド（`playhost autostart install` / `uninstall`）で行える。
 
 ## ライブラリの画面
 
