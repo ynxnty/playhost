@@ -64,3 +64,20 @@ export {
   validateDropFolder,
   writeHostSettings,
 } from "./settings";
+export {
+  buildWindowsTaskXml,
+  getWindowsTaskStatus,
+  type InstallWindowsTaskOptions,
+  type InstallWindowsTaskResult,
+  installWindowsTask,
+  quoteWindowsArg,
+  resolveWindowsTaskXmlPath,
+  type SchtasksResult,
+  type SchtasksRunner,
+  type UninstallWindowsTaskOptions,
+  type UninstallWindowsTaskResult,
+  uninstallWindowsTask,
+  WINDOWS_TASK_NAME,
+  type WindowsTaskStatus,
+  type WindowsTaskXmlOptions,
+} from "./windows-task";
