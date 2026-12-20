@@ -13,6 +13,11 @@ export {
   writeJsonFile,
 } from "./fs";
 export {
+  type HostRequestEnv,
+  type HostServerHandle,
+  startHostServer,
+} from "./server";
+export {
   DropFolderOverlapError,
   readHostSettings,
   validateDropFolder,

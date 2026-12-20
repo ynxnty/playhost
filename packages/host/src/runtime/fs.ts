@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 
 export function pathExists(targetPath: string): boolean {
@@ -29,6 +29,7 @@ export async function readJsonFile<T>(filePath: string): Promise<T | null> {
 export async function writeJsonFile(
   filePath: string,
   value: unknown,
+  options?: { mode?: number },
 ): Promise<void> {
   const parent = dirname(filePath);
   ensureDir(parent);
@@ -36,6 +37,9 @@ export async function writeJsonFile(
   const tempPath = `${filePath}.${randomBytes(6).toString("hex")}.tmp`;
   try {
     await Bun.write(tempPath, content);
+    if (options?.mode !== undefined) {
+      chmodSync(tempPath, options.mode);
+    }
     renameSync(tempPath, filePath);
   } catch (error) {
     if (existsSync(tempPath)) {
