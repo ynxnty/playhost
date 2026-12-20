@@ -76,7 +76,7 @@ describe("host HTTP access control", () => {
     expect(await res.json()).toEqual({ error: "pin_required" });
   });
 
-  test("exempts loopback clients from PIN and reports isLoopback=true", async () => {
+  test("exempts loopback player devices from PIN and reports isLoopback=true", async () => {
     const { app } = await makeTestApp();
     for (const remoteAddress of ["127.0.0.1", "::1", "::ffff:127.0.0.1"]) {
       const statusRes = await app.request(
@@ -148,7 +148,7 @@ describe("host HTTP access control", () => {
     expect(hostOnlyRes.status).toBe(403);
     expect(await hostOnlyRes.json()).toEqual({ error: "loopback_only" });
 
-    // Loopback client passes requireLoopback.
+    // Loopback player device passes requireLoopback.
     const localHostOnly = await app.request(
       "http://localhost/api/host-only",
       { method: "POST" },
@@ -192,6 +192,18 @@ describe("host HTTP access control", () => {
     };
     expect(body.error).toBe("locked");
     expect(body.retryAfterSeconds).toBeGreaterThan(0);
+
+    // Malformed payloads while locked still return 429 before schema validation.
+    const malformedWhileLocked = await app.request(
+      "http://playhost.local/api/access/verify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: "abc" }),
+      },
+      { remoteAddress: "192.168.1.70" },
+    );
+    expect(malformedWhileLocked.status).toBe(429);
 
     advanceTime(PIN_LOCKOUT_DURATION_MS + 1);
     const okRes = await app.request(

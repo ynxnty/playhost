@@ -4,6 +4,7 @@ import { readJsonFile, resolveDataDir, writeJsonFile } from "../runtime";
 import { PIN_LENGTH } from "./constants";
 
 const ACCESS_STATE_FILE_NAME = "access.json";
+const PIN_PATTERN = new RegExp(`^\\d{${PIN_LENGTH}}$`);
 
 export interface AccessState {
   pin: string;
@@ -26,7 +27,7 @@ function isValidAccessState(value: unknown): value is AccessState {
   const candidate = value as Record<string, unknown>;
   return (
     typeof candidate.pin === "string" &&
-    /^\d{6}$/.test(candidate.pin) &&
+    PIN_PATTERN.test(candidate.pin) &&
     typeof candidate.cookieSecret === "string" &&
     candidate.cookieSecret.length >= 32
   );

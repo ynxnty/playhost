@@ -9,7 +9,7 @@ import {
   extractCookieValue,
   verifyDeviceToken,
 } from "./device-cookie";
-import { createPinLockout } from "./lockout";
+import { createPinLockout, type PinLockStatus } from "./lockout";
 import { loadOrCreateAccessState, verifyPinConstantTime } from "./pin-store";
 
 export type VerifyPinResult =
@@ -19,9 +19,10 @@ export type VerifyPinResult =
 
 export interface AccessService {
   getPin: () => string;
+  checkLock: (remoteAddress: string) => PinLockStatus;
   isDeviceCookieValid: (cookieHeader: string | null | undefined) => boolean;
   verifyPinAttempt: (
-    remoteKey: string,
+    remoteAddress: string,
     candidatePin: string,
   ) => VerifyPinResult;
 }
@@ -41,6 +42,7 @@ export async function createAccessService(options?: {
 
   return {
     getPin: () => state.pin,
+    checkLock: (remoteAddress) => lockout.checkLock(remoteAddress),
     isDeviceCookieValid: (cookieHeader) => {
       const token = extractCookieValue(cookieHeader, DEVICE_COOKIE_NAME);
       if (!token) {
@@ -48,9 +50,9 @@ export async function createAccessService(options?: {
       }
       return verifyDeviceToken(state.cookieSecret, token, now());
     },
-    verifyPinAttempt: (remoteKey, candidatePin) => {
+    verifyPinAttempt: (remoteAddress, candidatePin) => {
       // R0005-4: Always evaluate lockout BEFORE comparing the PIN.
-      const lockStatus = lockout.checkLock(remoteKey);
+      const lockStatus = lockout.checkLock(remoteAddress);
       if (lockStatus.locked) {
         return {
           status: "locked",
@@ -60,11 +62,11 @@ export async function createAccessService(options?: {
 
       options?.onCompare?.();
       if (!verifyPinConstantTime(state.pin, candidatePin)) {
-        lockout.recordFailure(remoteKey);
+        lockout.recordFailure(remoteAddress);
         return { status: "invalid" };
       }
 
-      lockout.reset(remoteKey);
+      lockout.reset(remoteAddress);
       const token = createDeviceToken(state.cookieSecret, now());
       return {
         status: "ok",
