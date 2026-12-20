@@ -1,6 +1,6 @@
 import type { HostDiscoveryResponse } from "@playhost/contract";
 import { Check, Copy } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Button,
   Card,
@@ -15,15 +15,37 @@ export interface HostDiscoveryCardProps {
 }
 
 export function HostDiscoveryCard({ discovery }: HostDiscoveryCardProps) {
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleReset = () => {
+    if (copyTimerRef.current !== null) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopyStatus("idle");
+    }, 2000);
+  };
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(discovery.bonjourUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopyStatus("copied");
+      scheduleReset();
     } catch {
-      setCopied(false);
+      setCopyStatus("failed");
+      scheduleReset();
     }
   };
 
@@ -77,7 +99,7 @@ export function HostDiscoveryCard({ discovery }: HostDiscoveryCardProps) {
                 onClick={() => void handleCopy()}
                 className="min-h-11 shrink-0"
               >
-                {copied ? (
+                {copyStatus === "copied" ? (
                   <>
                     <Check className="h-4 w-4" aria-hidden />
                     コピーしました
@@ -90,6 +112,15 @@ export function HostDiscoveryCard({ discovery }: HostDiscoveryCardProps) {
                 )}
               </Button>
             </div>
+            {copyStatus === "failed" ? (
+              <p
+                className="text-xs text-destructive"
+                role="status"
+                aria-live="polite"
+              >
+                URL のコピーに失敗しました。手動で選択してコピーしてください。
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-1">

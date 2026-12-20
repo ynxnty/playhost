@@ -67,8 +67,8 @@ export function LibraryPage() {
 
       if (status.isLoopback) {
         const [candidates, discoveryInfo] = await Promise.all([
-          fetchRelinkCandidates(),
-          fetchHostDiscovery(),
+          fetchRelinkCandidates().catch(() => []),
+          fetchHostDiscovery().catch(() => null),
         ]);
         if (!isCurrent()) {
           return;

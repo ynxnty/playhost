@@ -213,6 +213,12 @@ test.describe("Discovery QR code and loopback-only E2E (Issue #10)", () => {
 
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
+    let discoveryRequests = 0;
+    page.on("request", (req) => {
+      if (new URL(req.url()).pathname === "/api/discovery") {
+        discoveryRequests += 1;
+      }
+    });
     await page.route("**/api/access/status", async (route) => {
       await route.fulfill({
         status: 200,
@@ -230,6 +236,7 @@ test.describe("Discovery QR code and loopback-only E2E (Issue #10)", () => {
       0,
     );
     await expect(page.locator('[data-testid="host-panel"]')).toHaveCount(0);
+    expect(discoveryRequests).toBe(0);
 
     await ctx.close();
   });
