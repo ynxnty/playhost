@@ -1,9 +1,8 @@
 import type { CompatRuntimeConfig } from "@playhost/contract";
 
 export const OVERLAY_HOST_ID = "playhost-overlay-root";
+export const OVERLAY_PANEL_ID = "playhost-overlay-panel";
 export const LIBRARY_URL = "/";
-
-const OVERLAY_STATE_KEY = Symbol.for("playhost.compat.overlay.state");
 
 const POINTER_AND_CLICK_EVENTS = [
   "mousedown",
@@ -15,8 +14,11 @@ const POINTER_AND_CLICK_EVENTS = [
   "touchend",
   "touchcancel",
   "pointerdown",
+  "pointermove",
   "pointerup",
+  "pointercancel",
   "click",
+  "dblclick",
   "contextmenu",
 ] as const;
 
@@ -75,7 +77,6 @@ export interface OverlayTargetGlobal {
     listener: (event: OverlayEventLike) => void,
     options?: boolean | { once?: boolean; capture?: boolean },
   ): void;
-  [key: symbol]: unknown;
   [key: string]: unknown;
 }
 
@@ -84,9 +85,15 @@ interface OverlayState {
   mounted: boolean;
 }
 
+const overlayStates = new WeakMap<OverlayDocumentLike, OverlayState>();
+
 const HOST_LAYOUT_DECLARATIONS = [
+  "all: initial;",
   "position: fixed !important;",
-  "inset: 0 !important;",
+  "top: 0 !important;",
+  "right: 0 !important;",
+  "bottom: 0 !important;",
+  "left: 0 !important;",
   "width: 100% !important;",
   "height: 100% !important;",
   "pointer-events: none !important;",
@@ -97,88 +104,101 @@ const HOST_LAYOUT_DECLARATIONS = [
   "background: transparent !important;",
 ].join(" ");
 
-const OVERLAY_CSS = [
-  // Declare host positioning/z-index inside CSS with !important rather than inline
-  // style.zIndex so RPG Maker MV/MZ's Graphics._modifyExistingElements() cannot zero it.
-  `:host { all: initial; ${HOST_LAYOUT_DECLARATIONS} }`,
+function buildComponentCss(scopePrefix: string): string {
+  const s = (selector: string): string =>
+    scopePrefix ? `${scopePrefix} ${selector}` : selector;
+
+  return [
+    `${s(".ph-anchor")} {`,
+    "  position: fixed;",
+    "  top: max(12px, env(safe-area-inset-top));",
+    "  right: max(12px, env(safe-area-inset-right));",
+    "  z-index: 2147483647;",
+    "  pointer-events: none;",
+    "  display: flex;",
+    "  flex-direction: column;",
+    "  align-items: flex-end;",
+    "  gap: 8px;",
+    '  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;',
+    "  box-sizing: border-box;",
+    "}",
+    `${s(".ph-toggle")} {`,
+    "  pointer-events: auto;",
+    "  min-width: 44px;",
+    "  min-height: 44px;",
+    "  padding: 0 12px;",
+    "  border-radius: 9999px;",
+    "  border: 1px solid rgba(255,255,255,0.22);",
+    "  background: rgba(18,18,22,0.72);",
+    "  color: #f4f4f5;",
+    "  font-size: 18px;",
+    "  line-height: 1;",
+    "  display: inline-flex;",
+    "  align-items: center;",
+    "  justify-content: center;",
+    "  cursor: pointer;",
+    "  opacity: 0.45;",
+    "  transition: opacity 150ms ease, background 150ms ease;",
+    "  touch-action: manipulation;",
+    "  -webkit-tap-highlight-color: transparent;",
+    "  user-select: none;",
+    "  -webkit-user-select: none;",
+    "}",
+    `${s(".ph-toggle:hover")}, ${s(".ph-toggle:focus-visible")}, ${s('.ph-toggle[aria-expanded="true"]')} {`,
+    "  opacity: 0.96;",
+    "  background: rgba(18,18,22,0.92);",
+    "}",
+    `${s(".ph-panel")} {`,
+    "  pointer-events: auto;",
+    "  display: flex;",
+    "  flex-direction: column;",
+    "  gap: 6px;",
+    "  min-width: 180px;",
+    "  padding: 8px;",
+    "  border-radius: 12px;",
+    "  border: 1px solid rgba(255,255,255,0.18);",
+    "  background: rgba(18,18,22,0.94);",
+    "  color: #f4f4f5;",
+    "  box-shadow: 0 8px 24px rgba(0,0,0,0.45);",
+    "  touch-action: manipulation;",
+    "}",
+    `${s(".ph-panel[hidden]")} { display: none; }`,
+    `${s(".ph-btn")} {`,
+    "  min-height: 44px;",
+    "  width: 100%;",
+    "  padding: 8px 14px;",
+    "  border-radius: 8px;",
+    "  border: 1px solid rgba(255,255,255,0.14);",
+    "  background: rgba(255,255,255,0.08);",
+    "  color: #f4f4f5;",
+    "  font-size: 14px;",
+    "  font-weight: 600;",
+    "  text-align: center;",
+    "  cursor: pointer;",
+    "  touch-action: manipulation;",
+    "  -webkit-tap-highlight-color: transparent;",
+    "  user-select: none;",
+    "  -webkit-user-select: none;",
+    "}",
+    `${s(".ph-btn-primary")} {`,
+    "  background: rgba(59,130,246,0.9);",
+    "  border-color: rgba(147,197,253,0.4);",
+    "  color: #ffffff;",
+    "}",
+    `${s(".ph-btn:active")} { transform: scale(0.98); }`,
+  ].join("\n");
+}
+
+// Declare host positioning/z-index inside CSS with !important rather than inline
+// style.zIndex so RPG Maker MV/MZ's Graphics._modifyExistingElements() cannot zero it.
+const SHADOW_OVERLAY_CSS = [
+  `:host { ${HOST_LAYOUT_DECLARATIONS} }`,
+  buildComponentCss(""),
+].join("\n");
+
+const FALLBACK_OVERLAY_CSS = [
   `#${OVERLAY_HOST_ID} { ${HOST_LAYOUT_DECLARATIONS} }`,
-  ".ph-anchor {",
-  "  position: fixed;",
-  "  top: max(12px, env(safe-area-inset-top));",
-  "  right: max(12px, env(safe-area-inset-right));",
-  "  z-index: 2147483647;",
-  "  pointer-events: none;",
-  "  display: flex;",
-  "  flex-direction: column;",
-  "  align-items: flex-end;",
-  "  gap: 8px;",
-  '  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;',
-  "  box-sizing: border-box;",
-  "}",
-  ".ph-toggle {",
-  "  pointer-events: auto;",
-  "  min-width: 44px;",
-  "  min-height: 44px;",
-  "  padding: 0 12px;",
-  "  border-radius: 9999px;",
-  "  border: 1px solid rgba(255,255,255,0.22);",
-  "  background: rgba(18,18,22,0.72);",
-  "  color: #f4f4f5;",
-  "  font-size: 18px;",
-  "  line-height: 1;",
-  "  display: inline-flex;",
-  "  align-items: center;",
-  "  justify-content: center;",
-  "  cursor: pointer;",
-  "  opacity: 0.45;",
-  "  transition: opacity 150ms ease, background 150ms ease;",
-  "  touch-action: manipulation;",
-  "  -webkit-tap-highlight-color: transparent;",
-  "  user-select: none;",
-  "  -webkit-user-select: none;",
-  "}",
-  '.ph-toggle:hover, .ph-toggle:focus-visible, .ph-toggle[aria-expanded="true"] {',
-  "  opacity: 0.96;",
-  "  background: rgba(18,18,22,0.92);",
-  "}",
-  ".ph-panel {",
-  "  pointer-events: auto;",
-  "  display: flex;",
-  "  flex-direction: column;",
-  "  gap: 6px;",
-  "  min-width: 180px;",
-  "  padding: 8px;",
-  "  border-radius: 12px;",
-  "  border: 1px solid rgba(255,255,255,0.18);",
-  "  background: rgba(18,18,22,0.94);",
-  "  color: #f4f4f5;",
-  "  box-shadow: 0 8px 24px rgba(0,0,0,0.45);",
-  "  touch-action: manipulation;",
-  "}",
-  ".ph-panel[hidden] { display: none; }",
-  ".ph-btn {",
-  "  min-height: 44px;",
-  "  width: 100%;",
-  "  padding: 8px 14px;",
-  "  border-radius: 8px;",
-  "  border: 1px solid rgba(255,255,255,0.14);",
-  "  background: rgba(255,255,255,0.08);",
-  "  color: #f4f4f5;",
-  "  font-size: 14px;",
-  "  font-weight: 600;",
-  "  text-align: center;",
-  "  cursor: pointer;",
-  "  touch-action: manipulation;",
-  "  -webkit-tap-highlight-color: transparent;",
-  "  user-select: none;",
-  "  -webkit-user-select: none;",
-  "}",
-  ".ph-btn-primary {",
-  "  background: rgba(59,130,246,0.9);",
-  "  border-color: rgba(147,197,253,0.4);",
-  "  color: #ffffff;",
-  "}",
-  ".ph-btn:active { transform: scale(0.98); }",
+  buildComponentCss(`#${OVERLAY_HOST_ID}`),
 ].join("\n");
 
 function isolateControlEvents(
@@ -200,6 +220,7 @@ function isolateControlEvents(
       onEscape();
     }
   });
+  el.addEventListener("keypress", stopOnly);
   el.addEventListener("keyup", stopOnly);
 }
 
@@ -222,13 +243,15 @@ function mountOverlay(
   host.id = OVERLAY_HOST_ID;
   host.setAttribute("data-playhost-overlay", "true");
 
-  const root: OverlayShadowRootLike | OverlayElementLike =
-    typeof host.attachShadow === "function"
-      ? host.attachShadow({ mode: "open" })
-      : host;
+  const hasShadowDom = typeof host.attachShadow === "function";
+  const root: OverlayShadowRootLike | OverlayElementLike = hasShadowDom
+    ? (host.attachShadow?.({ mode: "open" }) ?? host)
+    : host;
 
   const styleEl = doc.createElement("style");
-  styleEl.textContent = OVERLAY_CSS;
+  styleEl.textContent = hasShadowDom
+    ? SHADOW_OVERLAY_CSS
+    : FALLBACK_OVERLAY_CSS;
 
   const anchor = doc.createElement("div");
   anchor.className = "ph-anchor";
@@ -239,13 +262,15 @@ function mountOverlay(
   toggleButton.setAttribute("data-playhost-action", "toggle");
   toggleButton.setAttribute("aria-label", "PlayHost メニュー");
   toggleButton.setAttribute("aria-expanded", "false");
+  toggleButton.setAttribute("aria-controls", OVERLAY_PANEL_ID);
   toggleButton.textContent = "≡";
 
   const panel = doc.createElement("div");
+  panel.id = OVERLAY_PANEL_ID;
   panel.className = "ph-panel";
   panel.setAttribute("data-playhost-panel", "true");
   panel.setAttribute("role", "region");
-  panel.setAttribute("aria-label", "PlayHost メニュー");
+  panel.setAttribute("aria-label", "PlayHost メニュー項目");
   panel.hidden = true;
 
   const returnButton = doc.createElement("button");
@@ -278,8 +303,11 @@ function mountOverlay(
   isolateControlEvents(panel, closeAndBlur);
 
   toggleButton.addEventListener("click", (): void => {
-    setOpen(!isOpen);
-    toggleButton.blur?.();
+    if (isOpen) {
+      closeAndBlur();
+    } else {
+      setOpen(true);
+    }
   });
 
   closeButton.addEventListener("click", (): void => {
@@ -318,10 +346,10 @@ export function applyOverlayPatch(
     return;
   }
 
-  let state = targetGlobal[OVERLAY_STATE_KEY] as OverlayState | undefined;
+  let state = overlayStates.get(doc);
   if (!state) {
     state = { scheduled: false, mounted: false };
-    targetGlobal[OVERLAY_STATE_KEY] = state;
+    overlayStates.set(doc, state);
   }
 
   if (state.mounted || doc.getElementById?.(OVERLAY_HOST_ID)) {
@@ -330,6 +358,11 @@ export function applyOverlayPatch(
   }
 
   if (doc.body && doc.readyState !== "loading") {
+    mountOverlay(doc, targetGlobal, state);
+    return;
+  }
+
+  if (doc.readyState !== "loading" && doc.documentElement) {
     mountOverlay(doc, targetGlobal, state);
     return;
   }

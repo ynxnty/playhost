@@ -84,19 +84,19 @@
       "verifier_symbols": {
         "packages::compat::src::overlay::overlay.test::compat_overlay::is_idempotent_across_repeated_applyoverlaypatch_invocations": {
           "file": "packages/compat/src/overlay/overlay.test.ts",
-          "body_hash": "efce65dd477892ec5a04bd1134040554b821599f35982e8253061fcf003d34c9"
+          "body_hash": "4a69367644503fb5219aa2ec9e0b89647c7a639a4105806838d115aa86ad4029"
         },
         "packages::compat::src::overlay::overlay.test::compat_overlay::isolates_pointer_touch_and_key_events_on_overlay_controls_without_calling_preventdefault": {
           "file": "packages/compat/src/overlay/overlay.test.ts",
-          "body_hash": "cb0fc6445aecf96ebd64709e90e23e9077171a1acd9707fa16d00c12727f3714"
+          "body_hash": "4c32637a7d0ffeabdfc1987df08895a8e103c3e93761fd22da9e228774d87839"
         },
         "packages::compat::src::overlay::overlay.test::compat_overlay::mounts_shadow_dom_overlay_lazily_on_domcontentloaded_without_attaching_any_global_input_listeners": {
           "file": "packages/compat/src/overlay/overlay.test.ts",
-          "body_hash": "a3dd52e3ae5723660151e9902762ba81d93c39e62dcc4f87006f4a939da1755c"
+          "body_hash": "b42585146e77f093ac30cf2e09262c89e0eb6493bf3d65cd059879c1319ca7bc"
         },
         "packages::compat::src::overlay::overlay.test::compat_overlay::opens_menu_on_toggle_blurs_on_close_and_navigates_to_library_root_on_return_click": {
           "file": "packages/compat/src/overlay/overlay.test.ts",
-          "body_hash": "0bc2f5e4099b46bcc19f690f4455099b263381e6a92521a60d2a19bcdf9e118f"
+          "body_hash": "c5242d6c2410f70b42d75aa0e2e6ad707ccdfe8b7fc00e8fff298687b1a213b0"
         }
       }
     },
