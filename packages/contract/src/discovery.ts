@@ -9,24 +9,26 @@ export const QrCodeDataSchema = z
 
 export type QrCodeData = z.infer<typeof QrCodeDataSchema>;
 
+const BARE_HTTP_ROOT_URL_PATTERN =
+  /^http:\/\/([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)(?::(\d{1,5}))?\/$/i;
+
 const BareHttpRootUrlSchema = z
   .string()
   .url()
   .refine(
     (value) => {
-      try {
-        const parsed = new URL(value);
-        return (
-          parsed.protocol === "http:" &&
-          parsed.pathname === "/" &&
-          parsed.search === "" &&
-          parsed.hash === "" &&
-          parsed.username === "" &&
-          parsed.password === ""
-        );
-      } catch {
+      const match = value.match(BARE_HTTP_ROOT_URL_PATTERN);
+      if (!match) {
         return false;
       }
+      const portText = match[2];
+      if (portText !== undefined) {
+        const port = Number.parseInt(portText, 10);
+        if (port < 1 || port > 65535) {
+          return false;
+        }
+      }
+      return true;
     },
     { message: "Discovery URL must be a bare http:// origin root URL" },
   );
