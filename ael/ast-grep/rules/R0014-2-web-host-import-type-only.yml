@@ -1,0 +1,95 @@
+id: R0014-2-web-host-import-type-only-ts
+language: TypeScript
+severity: error
+message: "R0014-2: packages/web may only import from host using `import type`"
+files:
+  - "packages/web/**/*.ts"
+rule:
+  any:
+    - all:
+        - kind: import_statement
+        - has:
+            field: source
+            kind: string
+            regex: "^['\"](@playhost/host([/'\"]|$)|\\.\\.?/.*host([/'\"]|$)|packages/host([/'\"]|$))"
+        - not:
+            regex: "^import\\s+type\\b"
+        - not:
+            all:
+              - has:
+                  kind: import_clause
+                  has:
+                    kind: named_imports
+              - not:
+                  regex: "^import\\s+(?:[A-Za-z_$][\\w$]*|\\*)"
+              - has:
+                  kind: import_clause
+                  not:
+                    has:
+                      kind: import_specifier
+                      stopBy: end
+                      not:
+                        regex: "^type\\s+"
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: "^['\"](@playhost/host([/'\"]|$)|\\.\\.?/.*host([/'\"]|$)|packages/host([/'\"]|$))"
+---
+id: R0014-2-web-host-import-type-only-tsx
+language: Tsx
+severity: error
+message: "R0014-2: packages/web may only import from host using `import type`"
+files:
+  - "packages/web/**/*.tsx"
+rule:
+  any:
+    - all:
+        - kind: import_statement
+        - has:
+            field: source
+            kind: string
+            regex: "^['\"](@playhost/host([/'\"]|$)|\\.\\.?/.*host([/'\"]|$)|packages/host([/'\"]|$))"
+        - not:
+            regex: "^import\\s+type\\b"
+        - not:
+            all:
+              - has:
+                  kind: import_clause
+                  has:
+                    kind: named_imports
+              - not:
+                  regex: "^import\\s+(?:[A-Za-z_$][\\w$]*|\\*)"
+              - has:
+                  kind: import_clause
+                  not:
+                    has:
+                      kind: import_specifier
+                      stopBy: end
+                      not:
+                        regex: "^type\\s+"
+    - kind: call_expression
+      all:
+        - any:
+            - has:
+                field: function
+                kind: import
+            - has:
+                field: function
+                kind: identifier
+                regex: "^require$"
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: "^['\"](@playhost/host([/'\"]|$)|\\.\\.?/.*host([/'\"]|$)|packages/host([/'\"]|$))"
