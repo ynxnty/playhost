@@ -1,0 +1,132 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { checkPackages } from "./check-packages";
+
+const tempDirs: string[] = [];
+
+function createWorkspace(
+  packages: Record<string, Record<string, unknown>>,
+): string {
+  const rootDir = mkdtempSync(join(tmpdir(), "playhost-ael-packages-"));
+  tempDirs.push(rootDir);
+  const packagesDir = join(rootDir, "packages");
+  mkdirSync(packagesDir, { recursive: true });
+  for (const [name, manifest] of Object.entries(packages)) {
+    const pkgDir = join(packagesDir, name);
+    mkdirSync(pkgDir, { recursive: true });
+    writeFileSync(
+      join(pkgDir, "package.json"),
+      JSON.stringify(manifest, null, 2),
+      "utf8",
+    );
+  }
+  return rootDir;
+}
+
+function validWorkspace(
+  overrides: Partial<Record<string, Record<string, unknown>>> = {},
+): Record<string, Record<string, unknown>> {
+  return {
+    contract: { name: "@playhost/contract" },
+    host: {
+      name: "@playhost/host",
+      dependencies: { "@playhost/contract": "workspace:*" },
+    },
+    web: {
+      name: "@playhost/web",
+      dependencies: { "@playhost/contract": "workspace:*" },
+    },
+    compat: {
+      name: "@playhost/compat",
+      dependencies: { "@playhost/contract": "workspace:*" },
+    },
+    ...overrides,
+  };
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+describe("checkPackages", () => {
+  test("passes for the 4 canonical packages with allowed manifest dependencies", () => {
+    const rootDir = createWorkspace(validWorkspace());
+    const result = checkPackages({ rootDir });
+    expect(result.errors).toEqual([]);
+  });
+
+  test("fails when packages/ has an extra or missing directory (R0014-1)", () => {
+    const extraRoot = createWorkspace({
+      ...validWorkspace(),
+      extra: { name: "@playhost/extra" },
+    });
+    const extraResult = checkPackages({ rootDir: extraRoot });
+    expect(extraResult.errors.some((e) => e.includes("R0014-1"))).toBe(true);
+    expect(extraResult.errors.some((e) => e.includes("extra"))).toBe(true);
+
+    const missingPackages = validWorkspace();
+    delete missingPackages.compat;
+    const missingRoot = createWorkspace(missingPackages);
+    const missingResult = checkPackages({ rootDir: missingRoot });
+    expect(missingResult.errors.some((e) => e.includes("R0014-1"))).toBe(true);
+    expect(missingResult.errors.some((e) => e.includes("compat"))).toBe(true);
+  });
+
+  test("fails when contract declares any @playhost/* dependency (R0014-3)", () => {
+    const rootDir = createWorkspace(
+      validWorkspace({
+        contract: {
+          name: "@playhost/contract",
+          devDependencies: { "@playhost/host": "workspace:*" },
+        },
+      }),
+    );
+    const result = checkPackages({ rootDir });
+    expect(result.errors.length).toBe(1);
+    expect(result.errors[0]).toContain("R0014-3");
+    expect(result.errors[0]).toContain("@playhost/host");
+  });
+
+  test("fails when host, compat, or web declares a forbidden @playhost/* dependency (R0014-2)", () => {
+    const rootDir = createWorkspace(
+      validWorkspace({
+        host: {
+          name: "@playhost/host",
+          dependencies: { "@playhost/compat": "workspace:*" },
+        },
+        compat: {
+          name: "@playhost/compat",
+          dependencies: { "@playhost/host": "workspace:*" },
+        },
+        web: {
+          name: "@playhost/web",
+          dependencies: { "@playhost/compat": "workspace:*" },
+        },
+      }),
+    );
+    const result = checkPackages({ rootDir });
+    expect(result.errors.length).toBe(3);
+    expect(result.errors.every((e) => e.includes("R0014-2"))).toBe(true);
+  });
+
+  test("allows web to depend on @playhost/host as devDependency for Hono RPC types (R0014-2)", () => {
+    const rootDir = createWorkspace(
+      validWorkspace({
+        web: {
+          name: "@playhost/web",
+          dependencies: { "@playhost/contract": "workspace:*" },
+          devDependencies: { "@playhost/host": "workspace:*" },
+        },
+      }),
+    );
+    const result = checkPackages({ rootDir });
+    expect(result.errors).toEqual([]);
+  });
+});
