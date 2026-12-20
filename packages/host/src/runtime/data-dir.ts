@@ -1,20 +1,31 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export const PLAYHOST_DATA_DIR_ENV = "PLAYHOST_DATA_DIR";
 
 /**
  * Returns the fixed production data directory on macOS.
- * Tests must never call this directly (R0010-2); use `resolveDataDir` with an override instead.
+ * Kept module-private so all callers go through `resolveDataDir` (R0010-2).
  */
-export function resolveProductionDataDir(homeDir?: string): string {
+function resolveProductionDataDir(homeDir?: string): string {
   return join(
     homeDir ?? homedir(),
     "Library",
     "Application Support",
     "PlayHost",
   );
+}
+
+export function expandHomePath(inputPath: string, homeDir?: string): string {
+  const home = homeDir ?? homedir();
+  if (inputPath === "~") {
+    return home;
+  }
+  if (inputPath.startsWith("~/") || inputPath.startsWith("~\\")) {
+    return join(home, inputPath.slice(2));
+  }
+  return inputPath;
 }
 
 /**
@@ -25,14 +36,21 @@ export function resolveDataDir(options?: {
   env?: Record<string, string | undefined>;
   overrideDir?: string;
 }): string {
-  const override = options?.overrideDir?.trim();
-  if (override) {
-    return resolve(override);
+  if (options?.overrideDir !== undefined) {
+    const trimmed = options.overrideDir.trim();
+    if (trimmed.length === 0) {
+      throw new Error("overrideDir must not be empty");
+    }
+    return resolve(expandHomePath(trimmed));
   }
   const envMap = options?.env ?? process.env;
-  const fromEnv = envMap[PLAYHOST_DATA_DIR_ENV]?.trim();
-  if (fromEnv) {
-    return resolve(fromEnv);
+  const rawEnv = envMap[PLAYHOST_DATA_DIR_ENV];
+  if (rawEnv !== undefined) {
+    const trimmed = rawEnv.trim();
+    if (trimmed.length === 0) {
+      throw new Error(`${PLAYHOST_DATA_DIR_ENV} must not be empty`);
+    }
+    return resolve(expandHomePath(trimmed));
   }
   return resolveProductionDataDir();
 }
@@ -41,11 +59,31 @@ export function resolveDefaultDropFolder(homeDir?: string): string {
   return join(homeDir ?? homedir(), "Games", "RPGMaker");
 }
 
+function tryReadDanglingSymlink(targetPath: string): string | null {
+  try {
+    const stat = lstatSync(targetPath);
+    if (!stat.isSymbolicLink()) {
+      return null;
+    }
+    const linkTarget = readlinkSync(targetPath);
+    return resolve(dirname(targetPath), linkTarget);
+  } catch {
+    return null;
+  }
+}
+
 function normalizePathForComparison(targetPath: string): string {
-  let current = resolve(targetPath);
+  let current = resolve(expandHomePath(targetPath));
   const missingSegments: string[] = [];
+  const seenSymlinks = new Set<string>();
 
   while (!existsSync(current)) {
+    const danglingTarget = tryReadDanglingSymlink(current);
+    if (danglingTarget && !seenSymlinks.has(current)) {
+      seenSymlinks.add(current);
+      current = danglingTarget;
+      continue;
+    }
     const parent = dirname(current);
     if (parent === current) {
       break;
@@ -56,22 +94,20 @@ function normalizePathForComparison(targetPath: string): string {
   }
 
   const baseReal = existsSync(current) ? realpathSync(current) : current;
-  return resolve(baseReal, ...missingSegments);
+  const normalized = resolve(baseReal, ...missingSegments);
+  return process.platform === "darwin" ? normalized.toLowerCase() : normalized;
+}
+
+function isSameOrDescendant(parent: string, child: string): boolean {
+  const rel = relative(parent, child);
+  return (
+    rel === "" ||
+    (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+  );
 }
 
 export function isOverlappingPath(pathA: string, pathB: string): boolean {
   const normA = normalizePathForComparison(pathA);
   const normB = normalizePathForComparison(pathB);
-  if (normA === normB) {
-    return true;
-  }
-  const relAtoB = relative(normA, normB);
-  if (relAtoB !== "" && !relAtoB.startsWith("..") && !isAbsolute(relAtoB)) {
-    return true;
-  }
-  const relBtoA = relative(normB, normA);
-  if (relBtoA !== "" && !relBtoA.startsWith("..") && !isAbsolute(relBtoA)) {
-    return true;
-  }
-  return false;
+  return isSameOrDescendant(normA, normB) || isSameOrDescendant(normB, normA);
 }

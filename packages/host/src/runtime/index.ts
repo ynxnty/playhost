@@ -1,9 +1,9 @@
 export {
+  expandHomePath,
   isOverlappingPath,
   PLAYHOST_DATA_DIR_ENV,
   resolveDataDir,
   resolveDefaultDropFolder,
-  resolveProductionDataDir,
 } from "./data-dir";
 export {
   ensureDir,

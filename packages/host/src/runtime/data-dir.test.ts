@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+  expandHomePath,
   isOverlappingPath,
   PLAYHOST_DATA_DIR_ENV,
   resolveDataDir,
@@ -62,6 +63,21 @@ describe("resolveDataDir", () => {
       join("/Users/tester", "Games", "RPGMaker"),
     );
   });
+
+  test("expandHomePath expands ~ and ~/ against the provided home directory", () => {
+    expect(expandHomePath("~", "/Users/tester")).toBe("/Users/tester");
+    expect(expandHomePath("~/Games/RPGMaker", "/Users/tester")).toBe(
+      join("/Users/tester", "Games", "RPGMaker"),
+    );
+    expect(expandHomePath("/abs/path", "/Users/tester")).toBe("/abs/path");
+  });
+
+  test("throws when PLAYHOST_DATA_DIR or overrideDir is empty or whitespace", () => {
+    expect(() => resolveDataDir({ overrideDir: "   " })).toThrow();
+    expect(() =>
+      resolveDataDir({ env: { [PLAYHOST_DATA_DIR_ENV]: "" } }),
+    ).toThrow();
+  });
 });
 
 describe("isOverlappingPath", () => {
@@ -100,5 +116,20 @@ describe("isOverlappingPath", () => {
     expect(
       isOverlappingPath(join(realDir, "state"), join(linkDir, "games")),
     ).toBe(false);
+  });
+
+  test("detects child directory whose name starts with '..' and dangling symlinks", () => {
+    const base = makeTempDir();
+    const data = join(base, "data");
+    const dotDotChild = join(data, "..games");
+    expect(isOverlappingPath(data, dotDotChild)).toBe(true);
+
+    const missingTarget = join(base, "uncreated-data");
+    const danglingLink = join(base, "link-to-uncreated");
+    symlinkSync(missingTarget, danglingLink);
+    expect(isOverlappingPath(missingTarget, danglingLink)).toBe(true);
+    expect(isOverlappingPath(missingTarget, join(danglingLink, "games"))).toBe(
+      true,
+    );
   });
 });

@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { resolveDataDir } from "./data-dir";
@@ -105,5 +112,42 @@ describe("host settings storage (R0010-3)", () => {
       defaultDropFolder: "/unused",
     });
     expect(loaded).toEqual({ dropFolder: resolve(gamesDir) });
+  });
+
+  test("rejects '..games' child, symlink-to-dataDir, empty dataDir, and overlapping settings on disk", async () => {
+    const { root, dataDir } = makeTempRoot();
+    mkdirSync(dataDir, { recursive: true });
+    const symlinkToData = join(root, "alias-to-data");
+    symlinkSync(dataDir, symlinkToData);
+
+    await expect(
+      writeHostSettings({
+        dataDir,
+        settings: { dropFolder: join(dataDir, "..games") },
+      }),
+    ).rejects.toThrow(DropFolderOverlapError);
+
+    await expect(
+      writeHostSettings({
+        dataDir,
+        settings: { dropFolder: symlinkToData },
+      }),
+    ).rejects.toThrow(DropFolderOverlapError);
+
+    await expect(
+      writeHostSettings({
+        dataDir: "   ",
+        settings: { dropFolder: join(root, "games") },
+      }),
+    ).rejects.toThrow();
+
+    writeFileSync(
+      join(dataDir, "settings.json"),
+      JSON.stringify({ dropFolder: join(dataDir, "inside") }),
+      "utf8",
+    );
+    await expect(readHostSettings({ dataDir })).rejects.toThrow(
+      DropFolderOverlapError,
+    );
   });
 });
