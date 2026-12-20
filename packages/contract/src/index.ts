@@ -16,6 +16,8 @@ export {
   HostSettingsSchema,
 } from "./api";
 export {
+  type ConfirmRelinkRequest,
+  ConfirmRelinkRequestSchema,
   type GameEngine,
   GameEngineSchema,
   type GameFingerprint,
@@ -38,4 +40,10 @@ export {
   RegisterGameRequestSchema,
   type RegisterGameResponse,
   RegisterGameResponseSchema,
+  type RelinkCandidate,
+  RelinkCandidateSchema,
+  type RelinkCandidatesResponse,
+  RelinkCandidatesResponseSchema,
+  type RelinkReason,
+  RelinkReasonSchema,
 } from "./library";

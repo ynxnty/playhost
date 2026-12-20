@@ -68,6 +68,7 @@ export const LibraryErrorCodeSchema = z.enum([
   "unsupported_engine",
   "invalid_system_json",
   "already_registered",
+  "game_not_found",
   "not_configured",
 ]);
 export type LibraryErrorCode = z.infer<typeof LibraryErrorCodeSchema>;
@@ -76,3 +77,31 @@ export const LibraryErrorResponseSchema = z.object({
   error: LibraryErrorCodeSchema,
 });
 export type LibraryErrorResponse = z.infer<typeof LibraryErrorResponseSchema>;
+
+export const RelinkReasonSchema = z.enum([
+  "multiple_missing_matches",
+  "matched_available_game",
+]);
+export type RelinkReason = z.infer<typeof RelinkReasonSchema>;
+
+export const RelinkCandidateSchema = z.object({
+  folderPath: z.string().min(1),
+  engine: GameEngineSchema,
+  title: z.string(),
+  candidateGameIds: z.array(z.string().min(1)).min(1),
+  reason: RelinkReasonSchema,
+});
+export type RelinkCandidate = z.infer<typeof RelinkCandidateSchema>;
+
+export const RelinkCandidatesResponseSchema = z.object({
+  candidates: z.array(RelinkCandidateSchema),
+});
+export type RelinkCandidatesResponse = z.infer<
+  typeof RelinkCandidatesResponseSchema
+>;
+
+export const ConfirmRelinkRequestSchema = z.object({
+  folderPath: z.string().trim().min(1),
+  gameId: z.string().min(1),
+});
+export type ConfirmRelinkRequest = z.infer<typeof ConfirmRelinkRequestSchema>;
