@@ -77,7 +77,13 @@ describe("playhost CLI", () => {
     });
 
     expect(
-      parseCliArgs(["launchd", "uninstall", "--plist-dir", "/tmp/p", "--no-load"]),
+      parseCliArgs([
+        "launchd",
+        "uninstall",
+        "--plist-dir",
+        "/tmp/p",
+        "--no-load",
+      ]),
     ).toEqual({
       command: "launchd-uninstall",
       plistDir: "/tmp/p",
@@ -116,7 +122,7 @@ describe("playhost CLI", () => {
       embeddedAssets: {
         compatBundle: enc.encode("/* compat */"),
         webAssets: new Map([
-          ["index.html", enc.encode("<html><div id=\"root\"></div></html>")],
+          ["index.html", enc.encode('<html><div id="root"></div></html>')],
           ["manifest.webmanifest", enc.encode('{"display":"standalone"}')],
         ]),
       },

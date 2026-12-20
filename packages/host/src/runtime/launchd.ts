@@ -3,7 +3,12 @@ import { rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { expandHomePath, resolveDataDir } from "./data-dir";
-import { ensureDir, pathExists, resolveCanonicalPath, writeTextFile } from "./fs";
+import {
+  ensureDir,
+  pathExists,
+  resolveCanonicalPath,
+  writeTextFile,
+} from "./fs";
 
 export const LAUNCHD_LABEL = "com.playhost.agent";
 

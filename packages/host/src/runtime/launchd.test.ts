@@ -38,9 +38,7 @@ afterEach(() => {
 
 describe("launchd LaunchAgent runtime helpers", () => {
   test("escapes XML special characters and validates plist options", () => {
-    expect(escapeXml(`a&b<c>d"e'f`)).toBe(
-      "a&amp;b&lt;c&gt;d&quot;e&apos;f",
-    );
+    expect(escapeXml(`a&b<c>d"e'f`)).toBe("a&amp;b&lt;c&gt;d&quot;e&apos;f");
 
     const root = makeTempDir("xml");
     const dataDir = join(root, "data & logs");
@@ -129,9 +127,7 @@ describe("launchd LaunchAgent runtime helpers", () => {
     });
 
     expect(installed.loaded).toBe(true);
-    expect(installed.plistPath).toBe(
-      resolveLaunchAgentPlistPath({ plistDir }),
-    );
+    expect(installed.plistPath).toBe(resolveLaunchAgentPlistPath({ plistDir }));
     expect(existsSync(installed.plistPath)).toBe(true);
     expect(existsSync(join(dataDir, "logs"))).toBe(true);
     expect(readFileSync(installed.plistPath, "utf8")).toContain(LAUNCHD_LABEL);
@@ -208,9 +204,7 @@ describe("launchd LaunchAgent runtime helpers", () => {
     expect(installed.loaded).toBe(false);
     expect(existsSync(installed.plistPath)).toBe(true);
 
-    expect(
-      getLaunchAgentStatus({ plistDir, platform: "linux" }),
-    ).toEqual({
+    expect(getLaunchAgentStatus({ plistDir, platform: "linux" })).toEqual({
       label: LAUNCHD_LABEL,
       plistPath: installed.plistPath,
       installed: true,

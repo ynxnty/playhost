@@ -13,13 +13,14 @@ ael.Component("host_runtime") {
     ]
     forbids = [
         ael.Forbid(ref.component("host_http")) {per = [ref.decision("host_layering")]},
+        ael.Forbid(ref.component("host_cli")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("host_access")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("host_library")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("host_saves")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("host_delivery")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("host_discovery")) {per = [ref.decision("host_layering")]},
     ]
-    preserves = [ref.invariant("data_dir_no_overlap"), ref.invariant("game_id_storage_paths")]
+    preserves = [ref.invariant("data_dir_no_overlap"), ref.invariant("game_id_storage_paths"), ref.invariant("launchd_agent_plist_safe")]
 }
 
 ael.Component("host_access") {
@@ -89,7 +90,7 @@ ael.Component("host_delivery") {
         ael.Forbid(ref.component("ext_node_fs")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("ext_bun_runtime")) {per = [ref.decision("bun_hono_runtime")]},
     ]
-    preserves = [ref.invariant("patch_injection_order"), ref.invariant("thumbnail_readonly_decrypt"), ref.invariant("game_patch_schema_validated")]
+    preserves = [ref.invariant("patch_injection_order"), ref.invariant("thumbnail_readonly_decrypt"), ref.invariant("game_patch_schema_validated"), ref.invariant("embedded_assets_contained")]
 }
 
 ael.Component("host_discovery") {
@@ -136,6 +137,27 @@ impl.Bind(ref.component("host_saves")) {owns = [impl.glob("packages/host/src/sav
 impl.Bind(ref.component("host_delivery")) {owns = [impl.glob("packages/host/src/delivery/**")]}
 impl.Bind(ref.component("host_discovery")) {owns = [impl.glob("packages/host/src/discovery/**")]}
 impl.Bind(ref.component("host_http")) {owns = [impl.glob("packages/host/src/http/**")]}
+
+ael.Component("host_cli") {
+    title = "Host CLI entrypoint"
+    statement = "Parses serve and launchd CLI commands and wires host modules without direct filesystem or Bun calls."
+    parent = ref.component("host")
+    uses = [
+        ael.Use(ref.component("host_access")) {purpose = "Creates PIN and loopback access guard"},
+        ael.Use(ref.component("host_delivery")) {purpose = "Configures embedded or disk static asset delivery"},
+        ael.Use(ref.component("host_discovery")) {purpose = "Publishes Bonjour URL and QR discovery info"},
+        ael.Use(ref.component("host_http")) {purpose = "Constructs the Hono host app"},
+        ael.Use(ref.component("host_library")) {purpose = "Creates library service and starts drop-folder watcher"},
+        ael.Use(ref.component("host_runtime")) {purpose = "Resolves data dir, settings, server, and launchd helpers"},
+        ael.Use(ref.component("host_saves")) {purpose = "Creates host save-data service"},
+    ]
+    forbids = [
+        ael.Forbid(ref.component("ext_node_fs")) {per = [ref.decision("host_layering")]},
+        ael.Forbid(ref.component("ext_bun_runtime")) {per = [ref.decision("bun_hono_runtime")]},
+    ]
+}
+
+impl.Bind(ref.component("host_cli")) {owns = [impl.glob("packages/host/src/cli.ts")]}
 
 # Key invariants.
 ael.Invariant("data_dir_no_overlap") {
@@ -222,6 +244,20 @@ ael.Invariant("qr_loopback_only") {
     scope = [ref.component("host_http")]
 }
 
+ael.Invariant("embedded_assets_contained") {
+    title = "Embedded static assets stay contained"
+    statement = "Embedded compat and web assets reject traversal sequences and preserve cache headers without requiring disk paths."
+    category = "security"
+    scope = [ref.component("host_delivery")]
+}
+
+ael.Invariant("launchd_agent_plist_safe") {
+    title = "LaunchAgent plist XML is escaped and validated"
+    statement = "launchd plist generation validates host, binary path, and port, escapes XML values, and isolates launchctl behind runtime."
+    category = "safety"
+    scope = [ref.component("host_runtime")]
+}
+
 # Bound invariants and code anchors.
 impl.Bind(ref.invariant("data_dir_no_overlap")) {
     verified_by = [
@@ -306,6 +342,21 @@ impl.Bind(ref.invariant("qr_url_no_pin_or_cookie")) {
 impl.Bind(ref.invariant("qr_loopback_only")) {
     verified_by = [
         impl.symbol("host_http_access_control::exposes_loopback_only_get_api_discovery_without_embedding_pin_or_cookie_in_qr_urls_r0011_1_r0011_2", file="packages/host/src/http/app.test.ts"),
+    ]
+}
+
+impl.Bind(ref.invariant("embedded_assets_contained")) {
+    verified_by = [
+        impl.symbol("createdeliveryservice_r0001_3_r0006_3_r0012_3::serves_embedded_compat_and_web_assets_safely_without_disk_paths", file="packages/host/src/delivery/delivery.test.ts"),
+    ]
+}
+
+impl.Bind(ref.invariant("launchd_agent_plist_safe")) {
+    verified_by = [
+        impl.symbol("launchd_launchagent_runtime_helpers::escapes_xml_special_characters_and_validates_plist_options", file="packages/host/src/runtime/launchd.test.ts"),
+        impl.symbol("launchd_launchagent_runtime_helpers::installs_inspects_status_and_uninstalls_plist_with_mocked_launchctl", file="packages/host/src/runtime/launchd.test.ts"),
+        impl.symbol("launchd_launchagent_runtime_helpers::supports_no_load_on_non_macos_and_rejects_loading_on_non_macos", file="packages/host/src/runtime/launchd.test.ts"),
+        impl.symbol("launchd_launchagent_runtime_helpers::surfaces_launchctl_bootstrap_failures_cleanly", file="packages/host/src/runtime/launchd.test.ts"),
     ]
 }
 

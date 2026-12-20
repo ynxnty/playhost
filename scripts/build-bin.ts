@@ -29,7 +29,11 @@ function parseOutfile(argv: readonly string[]): string {
   return resolve(import.meta.dir, "..", "dist", "playhost");
 }
 
-function collectFiles(rootDir: string, currentDir: string, out: string[]): void {
+function collectFiles(
+  rootDir: string,
+  currentDir: string,
+  out: string[],
+): void {
   for (const entry of readdirSync(currentDir, { withFileTypes: true })) {
     const fullPath = join(currentDir, entry.name);
     if (entry.isDirectory()) {
@@ -102,7 +106,10 @@ webFiles.sort();
 const compatBase64 = readFileSync(compatBundlePath).toString("base64");
 const webEntries = webFiles.map(
   (relPath) =>
-    [relPath, readFileSync(join(webDistDir, relPath)).toString("base64")] as const,
+    [
+      relPath,
+      readFileSync(join(webDistDir, relPath)).toString("base64"),
+    ] as const,
 );
 
 const hostDistDir = join(repoRoot, "packages", "host", "dist");
@@ -125,7 +132,9 @@ try {
     },
   );
   if (proc.exitCode !== 0) {
-    throw new Error(`bun build --compile failed with exit code ${proc.exitCode}`);
+    throw new Error(
+      `bun build --compile failed with exit code ${proc.exitCode}`,
+    );
   }
   console.log(
     `Built standalone binary: ${outfile} (embedded compat + ${webEntries.length} web assets)`,

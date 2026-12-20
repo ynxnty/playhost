@@ -1,10 +1,5 @@
 import { spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -94,7 +89,9 @@ try {
       const timer = setTimeout(() => {
         child.kill("SIGKILL");
         rejectPromise(
-          new Error(`Timed out waiting for playhost serve.\nstderr:\n${stderr}`),
+          new Error(
+            `Timed out waiting for playhost serve.\nstderr:\n${stderr}`,
+          ),
         );
       }, 10_000);
       child.stdout.on("data", (chunk: Buffer) => {
@@ -112,7 +109,9 @@ try {
       child.once("exit", (code) => {
         clearTimeout(timer);
         rejectPromise(
-          new Error(`playhost serve exited early (${code}).\nstderr:\n${stderr}`),
+          new Error(
+            `playhost serve exited early (${code}).\nstderr:\n${stderr}`,
+          ),
         );
       });
     },
@@ -131,39 +130,69 @@ try {
     const assetMatch = html.match(/src="(\/assets\/[^"]+\.js)"/);
     assert(assetMatch?.[1], "GET / HTML must reference a hashed JS asset");
     const assetRes = await fetch(`${started.url}${assetMatch[1]}`);
-    assert(assetRes.status === 200, `GET ${assetMatch[1]} returned ${assetRes.status}`);
+    assert(
+      assetRes.status === 200,
+      `GET ${assetMatch[1]} returned ${assetRes.status}`,
+    );
     assert(
       (assetRes.headers.get("cache-control") ?? "").includes("immutable"),
       `Hashed asset ${assetMatch[1]} must be cached immutable`,
     );
 
     const manifestRes = await fetch(`${started.url}/manifest.webmanifest`);
-    assert(manifestRes.status === 200, `GET /manifest.webmanifest returned ${manifestRes.status}`);
+    assert(
+      manifestRes.status === 200,
+      `GET /manifest.webmanifest returned ${manifestRes.status}`,
+    );
     const manifest = (await manifestRes.json()) as { display?: string };
-    assert(manifest.display === "standalone", "manifest display must be standalone");
+    assert(
+      manifest.display === "standalone",
+      "manifest display must be standalone",
+    );
 
     const compatRes = await fetch(`${started.url}/compat/compat.iife.js`);
-    assert(compatRes.status === 200, `GET /compat/compat.iife.js returned ${compatRes.status}`);
+    assert(
+      compatRes.status === 200,
+      `GET /compat/compat.iife.js returned ${compatRes.status}`,
+    );
     assert(
       (compatRes.headers.get("content-type") ?? "").includes("javascript"),
       "compat bundle content-type must be javascript",
     );
 
     const discoveryRes = await fetch(`${started.url}/api/discovery`);
-    assert(discoveryRes.status === 200, `GET /api/discovery returned ${discoveryRes.status}`);
+    assert(
+      discoveryRes.status === 200,
+      `GET /api/discovery returned ${discoveryRes.status}`,
+    );
     const discovery = (await discoveryRes.json()) as {
       bonjourUrl: string;
       pin: string;
       qr: { size: number; path: string };
     };
-    assert(discovery.bonjourUrl.includes(".local"), "bonjourUrl must contain .local");
-    assert(discovery.pin === started.pin, "discovery pin must match stdout PIN");
-    assert(discovery.qr.size > 0 && discovery.qr.path.length > 0, "qr data missing");
+    assert(
+      discovery.bonjourUrl.includes(".local"),
+      "bonjourUrl must contain .local",
+    );
+    assert(
+      discovery.pin === started.pin,
+      "discovery pin must match stdout PIN",
+    );
+    assert(
+      discovery.qr.size > 0 && discovery.qr.path.length > 0,
+      "qr data missing",
+    );
 
     const libraryRes = await fetch(`${started.url}/api/library`);
-    assert(libraryRes.status === 200, `GET /api/library returned ${libraryRes.status}`);
+    assert(
+      libraryRes.status === 200,
+      `GET /api/library returned ${libraryRes.status}`,
+    );
     const library = (await libraryRes.json()) as { games: unknown[] };
-    assert(Array.isArray(library.games) && library.games.length === 0, "library should start empty");
+    assert(
+      Array.isArray(library.games) && library.games.length === 0,
+      "library should start empty",
+    );
   } finally {
     const exitCode = await new Promise<number | null>((resolvePromise) => {
       const killTimer = setTimeout(() => {
@@ -214,8 +243,14 @@ try {
     "--plist-dir",
     plistDir,
   ]);
-  assert(statusResult.exitCode === 0, `launchd status exited ${statusResult.exitCode}`);
-  assert(statusResult.stdout.includes("installed"), "launchd status must report installed");
+  assert(
+    statusResult.exitCode === 0,
+    `launchd status exited ${statusResult.exitCode}`,
+  );
+  assert(
+    statusResult.stdout.includes("installed"),
+    "launchd status must report installed",
+  );
 
   const uninstallResult = await runSimple([
     "launchd",

@@ -89,10 +89,7 @@ export interface RunCliOptions {
   onServeStarted?: (handle: ServeHandle) => void;
 }
 
-function parsePort(
-  rawValue: string,
-  options: { allowZero: boolean },
-): number {
+function parsePort(rawValue: string, options: { allowZero: boolean }): number {
   if (!/^\d+$/.test(rawValue)) {
     throw new CliUsageError(`ポート番号が不正です: "${rawValue}"`);
   }
@@ -154,11 +151,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     return { command: "help" };
   }
   const first = argv[0];
-  if (
-    first === "help" ||
-    first === "-h" ||
-    first === "--help"
-  ) {
+  if (first === "help" || first === "-h" || first === "--help") {
     return { command: "help" };
   }
 
@@ -535,8 +528,7 @@ export async function runCli(
     stdout(`読み込み状態: ${status.loaded ? "loaded" : "not loaded"}`);
     return 0;
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : String(error);
+    const message = error instanceof Error ? error.message : String(error);
     stderr(message);
     if (error instanceof CliUsageError) {
       stderr("");
