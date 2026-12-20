@@ -14,10 +14,13 @@ bun ael/check-ci.ts
 echo "==> [R0014-1, R0014-2, R0014-3] Checking packages layout and manifests"
 bun ael/check-packages.ts
 
-echo "==> [R0014-2, R0014-3] Running dependency-cruiser"
+echo "==> [R0014-2, R0014-3, R0014-4, R0014-5, R0014-6] Running dependency-cruiser"
 bunx --bun depcruise packages --config .dependency-cruiser.cjs
 
-echo "==> [R0014-2] Running ast-grep"
+echo "==> [R0010-1, R0010-2, R0012-1, R0014-2, R0014-6] Running ast-grep"
 bunx --bun ast-grep scan
+
+echo "==> [R0010-3] Running host settings overlap unit tests"
+bun test packages/host/src/runtime/settings.test.ts
 
 echo "AEL: ALL CHECKS PASSED"

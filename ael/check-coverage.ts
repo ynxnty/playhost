@@ -26,6 +26,13 @@ export const REGISTERED_CHECKS = new Set<string>([
   "packages-layout",
   "package-boundaries",
   "contract-isolated",
+  "ast-grep:R0010-1",
+  "ast-grep:R0010-2",
+  "unit:settings-overlap",
+  "ast-grep:R0012-1",
+  "depcruise:R0014-4",
+  "depcruise:R0014-5",
+  "depcruise+ast-grep:R0014-6",
 ]);
 
 function parseFrontmatterStatus(content: string): string {
