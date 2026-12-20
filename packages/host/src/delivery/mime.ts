@@ -18,6 +18,8 @@ const CONTENT_TYPES: Record<string, string> = {
   ".m4a": "audio/mp4",
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
+  ".webm": "video/webm",
+  ".mp4": "video/mp4",
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".ttf": "font/ttf",

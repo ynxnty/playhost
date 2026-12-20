@@ -18,6 +18,7 @@ export interface DeliveredAsset {
 }
 
 export interface DeliveryService {
+  isGameAvailable: (gameId: string) => boolean;
   serveCompatBundle: () => Promise<DeliveredAsset | null>;
   serveGameAsset: (
     gameId: string,
@@ -36,6 +37,8 @@ export function createDeliveryService(options: {
   const encoder = new TextEncoder();
 
   return {
+    isGameAvailable: (gameId) =>
+      libraryService.getGame(gameId)?.status === "available",
     serveCompatBundle: async () => {
       // R0012-3: Load built compat artifact as static bytes; never import as code.
       const bytes = await readBinaryFile(compatBundlePath);

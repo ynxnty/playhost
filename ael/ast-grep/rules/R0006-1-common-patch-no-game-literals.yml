@@ -22,3 +22,13 @@ rule:
             kind: string
             not:
               regex: '^[''"](string|undefined|object)[''"]$'
+    - all:
+        - kind: binary_expression
+        - has:
+            field: right
+            regex: "(gameId|gameTitle|\\.title)$"
+        - has:
+            field: left
+            kind: string
+            not:
+              regex: '^[''"](string|undefined|object)[''"]$'

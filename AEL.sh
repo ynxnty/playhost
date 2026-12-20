@@ -26,6 +26,9 @@ bun test packages/host/src/runtime/settings.test.ts
 echo "==> [R0001-1, R0001-2, R0002-1, R0004-4, R0008-1, R0008-3] Running library and storage-path unit tests"
 bun test packages/host/src/runtime/data-dir.test.ts packages/host/src/library/
 
+echo "==> [build] Building compat IIFE bundle"
+bun run build:compat
+
 echo "==> [R0001-3, R0006-3, R0015-2] Running delivery and compat bootstrap unit tests"
 bun test packages/host/src/delivery/ packages/compat/src/bootstrap/
 

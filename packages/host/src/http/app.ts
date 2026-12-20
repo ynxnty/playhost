@@ -200,7 +200,7 @@ export function createHostApp(options: {
     })
     .get("/games/:gameId", (c) => {
       const gameId = c.req.param("gameId");
-      if (deliveryService && !libraryService?.getGame(gameId)) {
+      if (!deliveryService?.isGameAvailable(gameId)) {
         return c.json({ error: "not_found" as const }, 404);
       }
       return c.redirect(`/games/${encodeURIComponent(gameId)}/`, 302);

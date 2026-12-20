@@ -65,4 +65,36 @@ describe("injectCompatScripts (R0006-3)", () => {
       injected.indexOf("<canvas"),
     );
   });
+
+  test("ignores commented-out script tags and preserves leading DOCTYPE", () => {
+    const commentedHtml = `<!DOCTYPE html>
+<html>
+<head>
+  <!-- <script src="js/old.js"></script> -->
+</head>
+<body>
+  <script src="js/real.js"></script>
+</body>
+</html>`;
+    const injected = injectCompatScripts(commentedHtml, {
+      gameId: "c1",
+      engine: "mv",
+      commonPatchSrc: "/compat/compat.iife.js",
+    });
+    const commentEnd = injected.indexOf("-->");
+    expect(injected.indexOf("/compat/compat.iife.js")).toBeGreaterThan(
+      commentEnd,
+    );
+    expect(injected.indexOf("/compat/compat.iife.js")).toBeLessThan(
+      injected.indexOf("js/real.js"),
+    );
+
+    const doctypeOnly = "<!DOCTYPE html><html></html>";
+    const injectedDoctype = injectCompatScripts(doctypeOnly, {
+      gameId: "d1",
+      engine: "mz",
+      commonPatchSrc: "/compat/compat.iife.js",
+    });
+    expect(injectedDoctype.startsWith("<!DOCTYPE html>")).toBe(true);
+  });
 });

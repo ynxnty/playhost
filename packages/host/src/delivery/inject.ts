@@ -1,9 +1,7 @@
 import { type GameEngine, PLAYHOST_GLOBAL_KEY } from "@playhost/contract";
 
-export interface GamePatchScript {
-  src?: string;
-  inlineCode?: string;
-}
+export type GamePatchScript =
+  { src: string; inlineCode?: never } | { inlineCode: string; src?: never };
 
 function escapeJsonForScript(value: unknown): string {
   return JSON.stringify(value)
@@ -22,6 +20,33 @@ function escapeHtmlAttribute(value: string): string {
 
 function escapeInlineScript(code: string): string {
   return code.replace(/<\/script/gi, "<\\/script");
+}
+
+function findOutsideComments(html: string, pattern: RegExp): number {
+  const commentPattern = /<!--[\s\S]*?-->/g;
+  const commentRanges: [number, number][] = [];
+  for (const match of html.matchAll(commentPattern)) {
+    if (match.index !== undefined) {
+      commentRanges.push([match.index, match.index + match[0].length]);
+    }
+  }
+  const globalPattern = new RegExp(
+    pattern.source,
+    pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`,
+  );
+  for (const match of html.matchAll(globalPattern)) {
+    const idx = match.index;
+    if (idx === undefined) {
+      continue;
+    }
+    const insideComment = commentRanges.some(
+      ([start, end]) => idx >= start && idx < end,
+    );
+    if (!insideComment) {
+      return idx;
+    }
+  }
+  return -1;
 }
 
 /**
@@ -46,29 +71,39 @@ export function injectCompatScripts(
 
   // R0006-3: Always append Game Patch scripts strictly AFTER the Common Patch.
   for (const script of gamePatchScripts) {
-    if (script.src) {
+    if ("src" in script && typeof script.src === "string") {
       tags.push(`<script src="${escapeHtmlAttribute(script.src)}"></script>`);
-    } else if (script.inlineCode) {
+    } else if (
+      "inlineCode" in script &&
+      typeof script.inlineCode === "string"
+    ) {
       tags.push(`<script>${escapeInlineScript(script.inlineCode)}</script>`);
     }
   }
 
   const block = `${tags.join("\n")}\n`;
 
-  const firstScriptMatch = html.match(/<script\b/i);
-  if (firstScriptMatch?.index !== undefined) {
-    return `${html.slice(0, firstScriptMatch.index)}${block}${html.slice(firstScriptMatch.index)}`;
+  const firstScriptIdx = findOutsideComments(html, /<script\b/i);
+  if (firstScriptIdx !== -1) {
+    return `${html.slice(0, firstScriptIdx)}${block}${html.slice(firstScriptIdx)}`;
   }
 
-  const headCloseMatch = html.match(/<\/head>/i);
-  if (headCloseMatch?.index !== undefined) {
-    return `${html.slice(0, headCloseMatch.index)}${block}${html.slice(headCloseMatch.index)}`;
+  const headCloseIdx = findOutsideComments(html, /<\/head>/i);
+  if (headCloseIdx !== -1) {
+    return `${html.slice(0, headCloseIdx)}${block}${html.slice(headCloseIdx)}`;
   }
 
   const bodyOpenMatch = html.match(/<body\b[^>]*>/i);
-  if (bodyOpenMatch?.index !== undefined) {
-    const insertAt = bodyOpenMatch.index + bodyOpenMatch[0].length;
+  const bodyOpenIdx = findOutsideComments(html, /<body\b[^>]*>/i);
+  if (bodyOpenIdx !== -1 && bodyOpenMatch?.[0]) {
+    const insertAt = bodyOpenIdx + bodyOpenMatch[0].length;
     return `${html.slice(0, insertAt)}\n${block}${html.slice(insertAt)}`;
+  }
+
+  const doctypeMatch = html.match(/<!DOCTYPE[^>]*>\s*/i);
+  if (doctypeMatch?.index === 0) {
+    const insertAt = doctypeMatch[0].length;
+    return `${html.slice(0, insertAt)}${block}${html.slice(insertAt)}`;
   }
 
   return `${block}${html}`;
