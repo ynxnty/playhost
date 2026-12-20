@@ -39,7 +39,7 @@ export function PinPage() {
 
   return (
     <main
-      className="flex min-h-dvh items-center justify-center bg-background px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]"
+      className="flex min-h-dvh items-center justify-center bg-background pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(1.5rem,env(safe-area-inset-top))]"
       data-testid="pin-page"
     >
       <Card className="w-full max-w-sm">
@@ -47,7 +47,9 @@ export function PinPage() {
           <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary">
             <Lock className="h-6 w-6" aria-hidden />
           </div>
-          <CardTitle className="text-xl">PlayHost</CardTitle>
+          <CardTitle as="h1" className="text-xl">
+            PlayHost
+          </CardTitle>
           <CardDescription>
             ホストに表示されている 6桁の PIN を入力してください。
           </CardDescription>

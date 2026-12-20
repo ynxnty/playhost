@@ -19,9 +19,17 @@ export function CardHeader({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-export function CardTitle({ className, ...props }: ComponentProps<"h3">) {
+export interface CardTitleProps extends ComponentProps<"h3"> {
+  as?: "h1" | "h2" | "h3";
+}
+
+export function CardTitle({
+  className,
+  as: Heading = "h3",
+  ...props
+}: CardTitleProps) {
   return (
-    <h3
+    <Heading
       className={cn("font-semibold leading-tight tracking-tight", className)}
       {...props}
     />

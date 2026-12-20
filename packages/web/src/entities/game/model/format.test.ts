@@ -34,10 +34,19 @@ describe("game format helpers", () => {
         registeredAt: "2026-01-02T00:00:00.000Z",
         lastPlayedAt: "2026-12-20T10:00:00.000Z",
       },
+      {
+        id: "invalid-last-played",
+        title: "Invalid Last Played",
+        engine: "mv" as const,
+        status: "available" as const,
+        registeredAt: "2026-03-01T00:00:00.000Z",
+        lastPlayedAt: "not-a-date",
+      },
     ];
     expect(sortGamesForLibrary(games).map((g) => g.id)).toEqual([
       "played-recent",
       "newer-unplayed",
+      "invalid-last-played",
       "old",
     ]);
   });

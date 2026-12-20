@@ -17,17 +17,23 @@ export function formatLastPlayedAt(iso: string | null): string {
   }).format(date);
 }
 
+function toTimestamp(iso: string | null): number {
+  if (!iso) {
+    return 0;
+  }
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
 export function sortGamesForLibrary(
   games: readonly PublicGameSummary[],
 ): PublicGameSummary[] {
   return [...games].sort((a, b) => {
-    const aPlayed = a.lastPlayedAt ? Date.parse(a.lastPlayedAt) : 0;
-    const bPlayed = b.lastPlayedAt ? Date.parse(b.lastPlayedAt) : 0;
+    const aPlayed = toTimestamp(a.lastPlayedAt);
+    const bPlayed = toTimestamp(b.lastPlayedAt);
     if (aPlayed !== bPlayed) {
       return bPlayed - aPlayed;
     }
-    const aReg = Date.parse(a.registeredAt);
-    const bReg = Date.parse(b.registeredAt);
-    return (Number.isNaN(bReg) ? 0 : bReg) - (Number.isNaN(aReg) ? 0 : aReg);
+    return toTimestamp(b.registeredAt) - toTimestamp(a.registeredAt);
   });
 }

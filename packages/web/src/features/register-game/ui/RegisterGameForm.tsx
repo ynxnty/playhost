@@ -67,6 +67,8 @@ export function RegisterGameForm({ onRegistered }: RegisterGameFormProps) {
           placeholder="/Users/.../Games/MyGame"
           value={folderPath}
           onChange={(event) => setFolderPath(event.target.value)}
+          aria-invalid={feedback?.kind === "error"}
+          aria-describedby={feedback ? "register-feedback" : undefined}
           disabled={submitting}
         />
         <Button type="submit" disabled={submitting} className="sm:w-auto">
@@ -77,6 +79,7 @@ export function RegisterGameForm({ onRegistered }: RegisterGameFormProps) {
 
       {feedback ? (
         <Alert
+          id="register-feedback"
           variant={feedback.kind === "error" ? "destructive" : "default"}
           data-testid={`register-feedback-${feedback.kind}`}
         >

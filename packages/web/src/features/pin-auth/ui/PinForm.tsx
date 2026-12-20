@@ -69,13 +69,15 @@ export function PinForm({ onVerified }: PinFormProps) {
             setPin(digitsOnly);
           }}
           className="text-center text-2xl tracking-[0.4em]"
+          aria-invalid={errorMessage !== null}
+          aria-describedby={errorMessage ? "pin-error" : undefined}
           disabled={submitting}
           autoFocus
         />
       </div>
 
       {errorMessage ? (
-        <Alert variant="destructive" data-testid="pin-error">
+        <Alert id="pin-error" variant="destructive" data-testid="pin-error">
           <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
       ) : null}

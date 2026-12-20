@@ -23,7 +23,9 @@ export function HostPanel({ relinkCandidates, onChanged }: HostPanelProps) {
     >
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">ゲームの登録</CardTitle>
+          <CardTitle as="h2" className="text-lg">
+            ゲームの登録
+          </CardTitle>
           <CardDescription>
             ホスト上の展開済みゲームフォルダ（RPGツクールMV /
             MZ）をパス指定で登録します。

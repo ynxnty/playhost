@@ -26,7 +26,7 @@ export function RelinkCandidatesPanel({
     try {
       const ok = await confirmRelink({ folderPath, gameId });
       if (!ok) {
-        setErrorMessage("再関連付けに失敗しました。");
+        setErrorMessage("ゲーム ID の付け直しに失敗しました。");
         return;
       }
       onRelinked();
@@ -42,7 +42,7 @@ export function RelinkCandidatesPanel({
       className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3"
       data-testid="relink-candidates-panel"
     >
-      <p className="text-sm font-medium">再関連付けの候補があります</p>
+      <p className="text-sm font-medium">付け直しの候補があります</p>
       {errorMessage ? (
         <Alert variant="destructive">
           <AlertDescription>{errorMessage}</AlertDescription>
@@ -63,7 +63,6 @@ export function RelinkCandidatesPanel({
               return (
                 <Button
                   key={gameId}
-                  size="sm"
                   variant="outline"
                   disabled={busyKey !== null}
                   onClick={() => handleConfirm(candidate.folderPath, gameId)}

@@ -60,7 +60,9 @@ export function GameCard({ game }: GameCardProps) {
       </div>
 
       <CardHeader className="pb-2">
-        <CardTitle className="line-clamp-2 text-base">{game.title}</CardTitle>
+        <CardTitle as="h2" className="line-clamp-2 text-base">
+          {game.title}
+        </CardTitle>
       </CardHeader>
 
       <CardContent className="flex-1 text-xs text-muted-foreground">

@@ -8,8 +8,7 @@ const alertVariants = cva(
     variants: {
       variant: {
         default: "border-border bg-card text-card-foreground",
-        destructive:
-          "border-destructive/50 bg-destructive/10 text-destructive-foreground",
+        destructive: "border-destructive/60 bg-destructive/15 text-red-100",
       },
     },
     defaultVariants: {
@@ -22,10 +21,10 @@ export interface AlertProps
   extends ComponentProps<"div">,
     VariantProps<typeof alertVariants> {}
 
-export function Alert({ className, variant, ...props }: AlertProps) {
+export function Alert({ className, variant, role, ...props }: AlertProps) {
   return (
     <div
-      role="alert"
+      role={role ?? (variant === "destructive" ? "alert" : "status")}
       className={cn(alertVariants({ variant }), className)}
       {...props}
     />

@@ -1,7 +1,7 @@
 import type { PublicGameSummary, RelinkCandidate } from "@playhost/contract";
 import { useNavigate } from "@tanstack/react-router";
 import { Gamepad2, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchLibrary } from "@/entities/game";
 import { fetchAccessStatus } from "@/entities/session";
 import { fetchRelinkCandidates } from "@/features/relink-game";
@@ -18,12 +18,29 @@ export function LibraryPage() {
   );
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const loadData = useCallback(async () => {
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
+    const isCurrent = () =>
+      mountedRef.current && requestIdRef.current === requestId;
+
     setLoading(true);
     setErrorMessage(null);
     try {
       const status = await fetchAccessStatus();
+      if (!isCurrent()) {
+        return;
+      }
       if (!status.authenticated) {
         await navigate({ to: "/pin", replace: true });
         return;
@@ -31,6 +48,9 @@ export function LibraryPage() {
       setIsLoopback(status.isLoopback);
 
       const libraryResult = await fetchLibrary();
+      if (!isCurrent()) {
+        return;
+      }
       if (libraryResult === "pin_required") {
         await navigate({ to: "/pin", replace: true });
         return;
@@ -39,18 +59,26 @@ export function LibraryPage() {
 
       if (status.isLoopback) {
         const candidates = await fetchRelinkCandidates();
+        if (!isCurrent()) {
+          return;
+        }
         setRelinkCandidates(candidates);
       } else {
         setRelinkCandidates([]);
       }
     } catch (error) {
+      if (!isCurrent()) {
+        return;
+      }
       setErrorMessage(
         error instanceof Error
           ? error.message
           : "ライブラリの読み込みに失敗しました。",
       );
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        setLoading(false);
+      }
     }
   }, [navigate]);
 
@@ -60,7 +88,7 @@ export function LibraryPage() {
 
   return (
     <div
-      className="min-h-dvh bg-background pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]"
+      className="min-h-dvh bg-background pb-[max(2rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[max(1rem,env(safe-area-inset-top))]"
       data-testid="library-page"
     >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 sm:px-6">
@@ -74,7 +102,6 @@ export function LibraryPage() {
           </div>
           <Button
             variant="outline"
-            size="sm"
             onClick={() => void loadData()}
             disabled={loading}
           >
