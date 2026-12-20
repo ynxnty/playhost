@@ -11,13 +11,13 @@ rule:
         - has:
             field: source
             kind: string
-            regex: '^[''"](nat-upnp|upnp-client|nat-pmp|ngrok|@ngrok/|localtunnel|cloudflared|bore)(/|$|[''"])'
+            regex: '^[''"](@ngrok/[^/''"]+|nat-upnp|upnp-client|nat-pmp|ngrok|localtunnel|cloudflared|bore)(/|$|[''"])'
     - all:
         - kind: export_statement
         - has:
             field: source
             kind: string
-            regex: '^[''"](nat-upnp|upnp-client|nat-pmp|ngrok|@ngrok/|localtunnel|cloudflared|bore)(/|$|[''"])'
+            regex: '^[''"](@ngrok/[^/''"]+|nat-upnp|upnp-client|nat-pmp|ngrok|localtunnel|cloudflared|bore)(/|$|[''"])'
     - kind: call_expression
       all:
         - any:
@@ -38,4 +38,4 @@ rule:
               any:
                 - kind: string
                 - kind: template_string
-              regex: '^[''"`](nat-upnp|upnp-client|nat-pmp|ngrok|@ngrok/|localtunnel|cloudflared|bore)(/|$|[''"`])'
+              regex: '^[''"`](@ngrok/[^/''"`]+|nat-upnp|upnp-client|nat-pmp|ngrok|localtunnel|cloudflared|bore)(/|$|[''"`])'

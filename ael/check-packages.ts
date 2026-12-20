@@ -162,7 +162,7 @@ export function checkPackages(options: { rootDir: string }): CheckResult {
   return {
     errors,
     warnings: [],
-    summary: `Packages check: ${EXPECTED_PACKAGES.length} packages verified (R0014-1, R0014-2, R0014-3)`,
+    summary: `Packages check: ${EXPECTED_PACKAGES.length} packages verified (R0005-2, R0014-1, R0014-2, R0014-3)`,
   };
 }
 
