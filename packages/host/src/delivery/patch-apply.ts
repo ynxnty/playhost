@@ -26,7 +26,7 @@ export function applyPluginListPatch(
   const arrayMatch = rawPluginsJs.match(
     /var\s+\$plugins\s*=\s*(\[[\s\S]*\])\s*;?/,
   );
-  if (arrayMatch?.[1]) {
+  if (arrayMatch?.[1] && arrayMatch.index !== undefined) {
     try {
       const parsed = JSON.parse(arrayMatch[1]) as unknown;
       if (Array.isArray(parsed)) {
@@ -55,7 +55,12 @@ export function applyPluginListPatch(
             }
           }
         }
-        return `var $plugins =\n${JSON.stringify(entries, null, 2)};\n`;
+        const replacement = `var $plugins =\n${JSON.stringify(entries, null, 2)};`;
+        return (
+          rawPluginsJs.slice(0, arrayMatch.index) +
+          replacement +
+          rawPluginsJs.slice(arrayMatch.index + arrayMatch[0].length)
+        );
       }
     } catch {
       // Fall through to safe runtime post-processor for non-JSON plugins.js syntax.
@@ -64,9 +69,11 @@ export function applyPluginListPatch(
 
   const escapedOps = JSON.stringify(listOps)
     .replace(/</g, "\\u003c")
-    .replace(/>/g, "\\u003e");
+    .replace(/>/g, "\\u003e")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
   const suffix = [
-    "(function(){",
+    ";(function(){",
     '  var list = typeof $plugins !== "undefined" ? $plugins : globalThis.$plugins;',
     "  if (!Array.isArray(list)) return;",
     `  var ops = ${escapedOps};`,
@@ -79,7 +86,14 @@ export function applyPluginListPatch(
     "        entry.status = false;",
     '      } else if (op.type === "set_plugin_params") {',
     "        var base = (entry.parameters && typeof entry.parameters === 'object') ? entry.parameters : {};",
-    "        entry.parameters = Object.assign({}, base, op.parameters);",
+    "        var next = Object.assign({}, base);",
+    "        var keys = Object.keys(op.parameters);",
+    "        for (var k = 0; k < keys.length; k++) {",
+    "          var key = keys[k];",
+    '          if (key === "__proto__" || key === "constructor" || key === "prototype") continue;',
+    "          next[key] = op.parameters[key];",
+    "        }",
+    "        entry.parameters = next;",
     "      }",
     "    }",
     "  }",

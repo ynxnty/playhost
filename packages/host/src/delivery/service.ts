@@ -19,6 +19,44 @@ import { resolveGameThumbnail } from "./thumbnail";
 
 export const COMPAT_BUNDLE_URL_PATH = "/compat/compat.iife.js";
 
+function extractPluginNameFromSubpath(rawSubpath: string): string | null {
+  if (rawSubpath.includes("\\") || rawSubpath.includes("\0")) {
+    return null;
+  }
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(rawSubpath);
+  } catch {
+    return null;
+  }
+  if (decoded.includes("\\") || decoded.includes("\0")) {
+    return null;
+  }
+  const segments: string[] = [];
+  for (const part of decoded.split("/")) {
+    if (part === "" || part === ".") {
+      continue;
+    }
+    if (part === "..") {
+      return null;
+    }
+    segments.push(part);
+  }
+  if (
+    segments.length !== 3 ||
+    segments[0]?.toLowerCase() !== "js" ||
+    segments[1]?.toLowerCase() !== "plugins"
+  ) {
+    return null;
+  }
+  const fileName = segments[2] ?? "";
+  if (!fileName.toLowerCase().endsWith(".js")) {
+    return null;
+  }
+  const parsed = SafePluginNameSchema.safeParse(fileName.slice(0, -3));
+  return parsed.success ? parsed.data : null;
+}
+
 export interface DeliveredAsset {
   body: Uint8Array;
   contentType: string;
@@ -132,33 +170,23 @@ export function createDeliveryService(options: {
 
       const normalizedSubpath =
         rawSubpath === "" || rawSubpath === "/" ? "index.html" : rawSubpath;
-      const cleanSubpath = normalizedSubpath.replace(/^\/+/, "");
+      const pluginName = gamePatchStore
+        ? extractPluginNameFromSubpath(normalizedSubpath)
+        : null;
 
       // Apply replace_plugin_file cleanly without touching the game folder on disk.
-      if (gamePatchStore && /^js\/plugins\/[^/]+\.js$/.test(cleanSubpath)) {
-        const encodedName = cleanSubpath.slice("js/plugins/".length, -3);
-        let decodedName: string | null = null;
-        try {
-          decodedName = decodeURIComponent(encodedName);
-        } catch {
-          decodedName = null;
-        }
-        if (
-          decodedName &&
-          SafePluginNameSchema.safeParse(decodedName).success
-        ) {
-          const patch = await gamePatchStore.getPatch(game.id);
-          const replacement = findReplacementPluginCode(
-            decodedName,
-            patch.operations,
-          );
-          if (replacement !== null) {
-            return {
-              body: encoder.encode(replacement),
-              contentType: "application/javascript; charset=utf-8",
-              cacheControl: "no-store",
-            };
-          }
+      if (gamePatchStore && pluginName !== null) {
+        const patch = await gamePatchStore.getPatch(game.id);
+        const replacement = findReplacementPluginCode(
+          pluginName,
+          patch.operations,
+        );
+        if (replacement !== null) {
+          return {
+            body: encoder.encode(replacement),
+            contentType: "application/javascript; charset=utf-8",
+            cacheControl: "no-store",
+          };
         }
       }
 
@@ -228,9 +256,13 @@ export function createDeliveryService(options: {
       if (!bytes) {
         return null;
       }
+      const isPatchablePluginAsset =
+        gamePatchStore !== undefined &&
+        (resolvedPath === canonicalPluginsJs || pluginName !== null);
       return {
         body: bytes,
         contentType: getContentType(resolvedPath),
+        ...(isPatchablePluginAsset ? { cacheControl: "no-store" } : {}),
       };
     },
   };

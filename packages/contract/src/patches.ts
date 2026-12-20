@@ -1,13 +1,34 @@
 import { z } from "zod";
 
+function isSafePluginName(name: string): boolean {
+  if (name === "." || name === ".." || name.includes("..")) {
+    return false;
+  }
+  if (
+    name.includes("/") ||
+    name.includes("\\") ||
+    name.includes("%") ||
+    name.includes("\0")
+  ) {
+    return false;
+  }
+  for (let i = 0; i < name.length; i += 1) {
+    const code = name.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export const SafePluginNameSchema = z
   .string()
   .trim()
   .min(1)
   .max(128)
-  .regex(/^[A-Za-z0-9_.\- ]+$/)
-  .refine((name) => name !== "." && name !== ".." && !name.includes(".."), {
-    message: "Plugin name must not contain path traversal segments",
+  .refine(isSafePluginName, {
+    message:
+      "Plugin name must not contain path separators, %, control characters, or traversal segments",
   });
 
 export const DisablePluginOpSchema = z
@@ -37,7 +58,12 @@ export const InjectScriptOpSchema = z
   .object({
     type: z.literal("inject_script"),
     label: z.string().trim().min(1).max(100).optional(),
-    code: z.string().min(1),
+    code: z
+      .string()
+      .min(1)
+      .refine((s) => s.trim().length > 0, {
+        message: "Injected script code must not be whitespace-only",
+      }),
   })
   .strict();
 

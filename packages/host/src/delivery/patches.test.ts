@@ -230,13 +230,18 @@ describe("GamePatchStore and application (R0006-2, R0006-3, R0006-4)", () => {
   });
 
   test("applyPluginListPatch falls back safely for non-JSON plugins.js syntax", () => {
-    const raw = `var $plugins = [{ name: "Foo", status: true, parameters: { a: "1" } }];`;
+    const raw = `var $plugins = [{ name: "Foo", status: true, parameters: { a: "1" }, },]`;
     const patched = applyPluginListPatch(raw, [
       { type: "disable_plugin", pluginName: "Foo" },
       {
         type: "set_plugin_params",
         pluginName: "Foo",
-        parameters: { a: "2", b: "3" },
+        parameters: { a: "2" },
+      },
+      {
+        type: "set_plugin_params",
+        pluginName: "Foo",
+        parameters: { b: "3" },
       },
     ]);
     const sandbox: { $plugins?: unknown } = {};
@@ -246,5 +251,94 @@ describe("GamePatchStore and application (R0006-2, R0006-3, R0006-4)", () => {
     expect(sandbox.$plugins).toEqual([
       { name: "Foo", status: false, parameters: { a: "2", b: "3" } },
     ]);
+
+    // Trailing JS outside `var $plugins = [...]` is preserved on JSON fast-path.
+    const withTrailing = `var $plugins = [{"name":"Foo","status":true,"parameters":{}}];\nhelper();`;
+    const spliced = applyPluginListPatch(withTrailing, [
+      { type: "disable_plugin", pluginName: "Foo" },
+    ]);
+    expect(spliced).toContain("helper();");
+    expect(spliced).toContain('"status": false');
+  });
+
+  test("normalizes non-canonical plugin subpaths and escapes </script> in inject_script", async () => {
+    const root = makeTempDir("subpaths");
+    const dataDir = resolveDataDir({ overrideDir: join(root, "data") });
+    const gameDir = join(root, "game");
+    mkdirSync(join(gameDir, "js", "plugins"), { recursive: true });
+    mkdirSync(join(gameDir, "data"), { recursive: true });
+    writeFileSync(
+      join(gameDir, "index.html"),
+      `<!DOCTYPE html><html><body><script src="js/main.js"></script></body></html>`,
+      "utf8",
+    );
+    writeFileSync(join(gameDir, "js", "rpg_core.js"), "// mv", "utf8");
+    writeFileSync(join(gameDir, "js", "main.js"), "// main", "utf8");
+    writeFileSync(
+      join(gameDir, "js", "plugins", "My Plugin.js"),
+      "throw new Error('unpatched');",
+      "utf8",
+    );
+    writeFileSync(
+      join(gameDir, "data", "System.json"),
+      JSON.stringify({ gameTitle: "Subpath MV" }),
+      "utf8",
+    );
+
+    const libraryService = await createLibraryService({ dataDir });
+    const game = await libraryService.registerByPath(gameDir);
+    const gamePatchStore = createGamePatchStore({
+      dataDir,
+      isKnownGame: (id) => libraryService.getGame(id) !== undefined,
+    });
+    await gamePatchStore.savePatch(game.id, {
+      version: 1,
+      operations: [
+        {
+          type: "replace_plugin_file",
+          pluginName: "My Plugin",
+          code: "window.__V1__ = true;",
+        },
+        {
+          type: "replace_plugin_file",
+          pluginName: "My Plugin",
+          code: "window.__V2__ = true;",
+        },
+        {
+          type: "inject_script",
+          code: 'window.__TAG__ = "</SCRIPT>";',
+        },
+      ],
+    });
+
+    const delivery = createDeliveryService({
+      libraryService,
+      compatBundlePath: resolve(
+        import.meta.dir,
+        "..",
+        "..",
+        "..",
+        "compat",
+        "dist",
+        "compat.iife.js",
+      ),
+      gamePatchStore,
+    });
+
+    for (const variant of [
+      "js/plugins/My%20Plugin.js",
+      "js//plugins/My%20Plugin.js",
+      "js/./plugins/My%20Plugin.js",
+      "js%2fplugins%2fMy%20Plugin.js",
+      "js/PLUGINS/My%20Plugin.js",
+    ]) {
+      const res = await delivery.serveGameAsset(game.id, variant);
+      expect(new TextDecoder().decode(res?.body)).toBe("window.__V2__ = true;");
+    }
+
+    const html = new TextDecoder().decode(
+      (await delivery.serveGameAsset(game.id, "index.html"))?.body,
+    );
+    expect(html).toContain('"<\\/SCRIPT>"');
   });
 });
