@@ -34,15 +34,21 @@ const savesService = saves.createSavesService({
   dataDir,
   isKnownGame: (id) => libraryService.getGame(id) !== undefined,
 });
+const gamePatchStore = delivery.createGamePatchStore({
+  dataDir,
+  isKnownGame: (id) => libraryService.getGame(id) !== undefined,
+});
 const deliveryService = delivery.createDeliveryService({
   libraryService,
   compatBundlePath,
   webDistDir,
+  gamePatchStore,
 });
 const app = http.createHostApp({
   accessService,
   libraryService,
   deliveryService,
+  gamePatchStore,
   savesService,
 });
 
