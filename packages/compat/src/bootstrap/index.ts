@@ -1,9 +1,8 @@
+import type { CompatRuntimeConfig, GameEngine } from "@playhost/contract";
 import {
-  type CompatRuntimeConfig,
-  type GameEngine,
   PLAYHOST_COMPAT_APPLIED_KEY,
   PLAYHOST_GLOBAL_KEY,
-} from "@playhost/contract";
+} from "@playhost/contract/compat-keys";
 import { applyNwjsPatch } from "../nwjs";
 import { applyOverlayPatch } from "../overlay";
 import { applyStoragePatch } from "../storage";
