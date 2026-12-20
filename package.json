@@ -5,6 +5,7 @@
     "packages/*"
   ],
   "scripts": {
+    "build:compat": "bun run --cwd packages/compat build",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/contract/tsconfig.json && tsc --noEmit -p packages/host/tsconfig.json && tsc --noEmit -p packages/web/tsconfig.json && tsc --noEmit -p packages/compat/tsconfig.json",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

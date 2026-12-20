@@ -6,6 +6,7 @@
     "@playhost/contract": "workspace:*"
   },
   "scripts": {
+    "build": "bun build src/bootstrap/index.ts --outfile dist/compat.iife.js --format=iife --target=browser",
     "typecheck": "tsc --noEmit"
   }
 }
