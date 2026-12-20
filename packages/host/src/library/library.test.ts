@@ -184,4 +184,30 @@ describe("createLibraryService (R0001-1, R0001-2, R0008-2)", () => {
       AlreadyRegisteredError,
     );
   });
+
+  test("markGamePlayed updates and persists lastPlayedAt without mutating game folder", async () => {
+    const dataDir = resolveDataDir({ overrideDir: makeTempDir("data") });
+    const gameDir = createSampleGame(makeTempDir("played"), "mv-www", "Played");
+    const before = snapshotTree(gameDir);
+    let currentIso = "2026-12-20T10:00:00.000Z";
+    const service = await createLibraryService({
+      dataDir,
+      now: () => currentIso,
+    });
+
+    const registered = await service.registerByPath(gameDir);
+    expect(registered.lastPlayedAt).toBeNull();
+
+    currentIso = "2026-12-20T12:34:56.000Z";
+    const updated = await service.markGamePlayed(registered.id);
+    expect(updated?.lastPlayedAt).toBe("2026-12-20T12:34:56.000Z");
+    expect(await service.markGamePlayed("nonexistent-id")).toBeUndefined();
+
+    // Reload from disk to confirm persistence.
+    const reloaded = await createLibraryService({ dataDir });
+    expect(reloaded.getGame(registered.id)?.lastPlayedAt).toBe(
+      "2026-12-20T12:34:56.000Z",
+    );
+    expect(snapshotTree(gameDir)).toEqual(before);
+  });
 });
