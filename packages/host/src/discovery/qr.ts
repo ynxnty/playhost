@@ -36,8 +36,3 @@ export function encodeQrCode(text: string): QrCodeData {
     path: segments.join(""),
   };
 }
-
-export function renderQrSvg(text: string): string {
-  const { size, path } = encodeQrCode(text);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#ffffff"/><path d="${path}" fill="#000000"/></svg>`;
-}

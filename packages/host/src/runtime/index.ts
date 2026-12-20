@@ -29,6 +29,8 @@ export {
 export {
   filterLanIpv4Addresses,
   getLocalHostName,
+  isExcludedIpv4,
+  isValidIpv4,
   listLanIpv4Addresses,
 } from "./network";
 export {

@@ -1,3 +1,5 @@
+import { isExcludedIpv4, isValidIpv4 } from "../runtime";
+
 export interface DiscoveryUrlsInput {
   localHostName: string;
   port: number;
@@ -9,25 +11,6 @@ export interface DiscoveryUrls {
   bonjourUrl: string;
   ipUrls: string[];
   port: number;
-}
-
-function isValidIpv4(address: string): boolean {
-  const match = address.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (!match) {
-    return false;
-  }
-  return match.slice(1).every((part) => {
-    const value = Number.parseInt(part, 10);
-    return value >= 0 && value <= 255 && String(value) === part;
-  });
-}
-
-function isExcludedIpv4(address: string): boolean {
-  return (
-    address.startsWith("127.") ||
-    address.startsWith("169.254.") ||
-    address === "0.0.0.0"
-  );
 }
 
 function assertBareRootUrl(url: URL): string {
@@ -63,7 +46,7 @@ export function normalizeBonjourHost(rawHostName: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 63)
     .replace(/-+$/g, "");
-  const label = sanitized.length > 0 ? sanitized : "playhost";
+  const label = sanitized.length > 0 ? sanitized.toLowerCase() : "playhost";
   return `${label}.local`;
 }
 

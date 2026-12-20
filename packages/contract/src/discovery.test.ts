@@ -90,6 +90,36 @@ describe("discovery contract schemas", () => {
       }).success,
     ).toBe(false);
     expect(
+      HostDiscoveryResponseSchema.safeParse({
+        ...validPayload,
+        bonjourUrl: "http://my-mac.local:3000/?pin=123456",
+      }).success,
+    ).toBe(false);
+    expect(
+      HostDiscoveryResponseSchema.safeParse({
+        ...validPayload,
+        bonjourUrl: "http://my-mac.local:3000/#frag",
+      }).success,
+    ).toBe(false);
+    expect(
+      HostDiscoveryResponseSchema.safeParse({
+        ...validPayload,
+        bonjourUrl: "http://user:pass@my-mac.local:3000/",
+      }).success,
+    ).toBe(false);
+    expect(
+      HostDiscoveryResponseSchema.safeParse({
+        ...validPayload,
+        bonjourUrl: "https://my-mac.local:3000/",
+      }).success,
+    ).toBe(false);
+    expect(
+      HostDiscoveryResponseSchema.safeParse({
+        ...validPayload,
+        ipUrls: ["http://192.168.1.10:3000/subpath"],
+      }).success,
+    ).toBe(false);
+    expect(
       QrCodeDataSchema.safeParse({
         size: 0,
         path: "M0 0h1v1h-1z",

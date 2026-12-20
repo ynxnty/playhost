@@ -1154,6 +1154,15 @@ describe("host HTTP access control", () => {
       expect(url).not.toContain("#");
     }
 
+    // IPv6 loopback -> 200.
+    expect(
+      (
+        await app.request("http://[::1]/api/discovery", undefined, {
+          remoteAddress: "::1",
+        })
+      ).status,
+    ).toBe(200);
+
     // Without discoveryService configured, loopback returns 503.
     const unconfiguredApp = createHostApp({ accessService });
     expect(

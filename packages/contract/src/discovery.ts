@@ -9,11 +9,33 @@ export const QrCodeDataSchema = z
 
 export type QrCodeData = z.infer<typeof QrCodeDataSchema>;
 
+const BareHttpRootUrlSchema = z
+  .string()
+  .url()
+  .refine(
+    (value) => {
+      try {
+        const parsed = new URL(value);
+        return (
+          parsed.protocol === "http:" &&
+          parsed.pathname === "/" &&
+          parsed.search === "" &&
+          parsed.hash === "" &&
+          parsed.username === "" &&
+          parsed.password === ""
+        );
+      } catch {
+        return false;
+      }
+    },
+    { message: "Discovery URL must be a bare http:// origin root URL" },
+  );
+
 export const HostDiscoveryResponseSchema = z
   .object({
     bonjourHost: z.string().min(1),
-    bonjourUrl: z.string().url(),
-    ipUrls: z.array(z.string().url()),
+    bonjourUrl: BareHttpRootUrlSchema,
+    ipUrls: z.array(BareHttpRootUrlSchema),
     port: z.number().int().min(1).max(65535),
     qr: QrCodeDataSchema,
     pin: z.string().regex(/^\d{6}$/),

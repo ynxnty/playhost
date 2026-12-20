@@ -1,4 +1,4 @@
-export { encodeQrCode, renderQrSvg } from "./qr";
+export { encodeQrCode } from "./qr";
 export {
   createDiscoveryService,
   type DiscoveryService,

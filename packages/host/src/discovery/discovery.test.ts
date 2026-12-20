@@ -1,16 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { encodeQrCode, renderQrSvg } from "./qr";
+import { encodeQrCode } from "./qr";
 import { createDiscoveryService } from "./service";
 import { buildHostDiscoveryUrls, normalizeBonjourHost } from "./url";
 
 describe("host discovery URL builder and QR encoder (R0011-1)", () => {
   test("normalizes hostnames into valid .local Bonjour names", () => {
-    expect(normalizeBonjourHost("MyMac")).toBe("MyMac.local");
-    expect(normalizeBonjourHost("MyMac.local")).toBe("MyMac.local");
-    expect(normalizeBonjourHost("MyMac.LOCAL.")).toBe("MyMac.local");
-    expect(normalizeBonjourHost("MyMac.lan.example")).toBe("MyMac.local");
+    expect(normalizeBonjourHost("MyMac")).toBe("mymac.local");
+    expect(normalizeBonjourHost("MyMac.local")).toBe("mymac.local");
+    expect(normalizeBonjourHost("MyMac.LOCAL.")).toBe("mymac.local");
+    expect(normalizeBonjourHost("MyMac.lan.example")).toBe("mymac.local");
     expect(normalizeBonjourHost("  Mac mini_2026!  ")).toBe(
-      "Mac-mini-2026.local",
+      "mac-mini-2026.local",
     );
     expect(normalizeBonjourHost("---!!!---")).toBe("playhost.local");
     expect(normalizeBonjourHost("")).toBe("playhost.local");
@@ -76,11 +76,19 @@ describe("host discovery URL builder and QR encoder (R0011-1)", () => {
     const sampleCookie = "playhost_device=secret-token";
     const service = createDiscoveryService({
       getPort: () => 8787,
-      getLocalHostName: () => "demo-mac.local",
-      getLanIpv4Addresses: () => ["192.168.1.42"],
+      getLocalHostName: () =>
+        `user:pass@Demo-Mac.local?pin=${samplePin}&cookie=${sampleCookie}#frag`,
+      getLanIpv4Addresses: () => [
+        "192.168.1.42",
+        `192.168.1.99?pin=${samplePin}`,
+        `http://192.168.1.88/`,
+      ],
     });
 
     const info = service.getDiscoveryInfo();
+    expect(info.bonjourHost).toBe("userpassdemo-mac.local");
+    expect(new URL(info.bonjourUrl).hostname).toBe(info.bonjourHost);
+    expect(info.ipUrls).toEqual(["http://192.168.1.42:8787/"]);
     const allUrls = [info.bonjourUrl, ...info.ipUrls];
     for (const rawUrl of allUrls) {
       const parsed = new URL(rawUrl);
@@ -99,16 +107,10 @@ describe("host discovery URL builder and QR encoder (R0011-1)", () => {
     );
   });
 
-  test("renders standalone QR SVG with white background and merged dark module path", () => {
+  test("encodes QR matrix with merged dark module path and rejects empty text", () => {
     expect(() => encodeQrCode("")).toThrow();
     const qr = encodeQrCode("http://demo-mac.local:8787/");
     expect(qr.size).toBeGreaterThan(21);
     expect(qr.path.startsWith("M")).toBe(true);
-
-    const svg = renderQrSvg("http://demo-mac.local:8787/");
-    expect(svg).toContain('<svg xmlns="http://www.w3.org/2000/svg"');
-    expect(svg).toContain(`viewBox="0 0 ${qr.size} ${qr.size}"`);
-    expect(svg).toContain(`fill="#ffffff"`);
-    expect(svg).toContain(`d="${qr.path}"`);
   });
 });

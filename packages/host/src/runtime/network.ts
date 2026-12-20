@@ -9,7 +9,7 @@ function isIpv4Family(family: NetworkInterfaceInfo["family"]): boolean {
   return family === "IPv4" || (family as unknown) === 4;
 }
 
-function isExcludedIpv4(address: string): boolean {
+export function isExcludedIpv4(address: string): boolean {
   return (
     address.startsWith("127.") ||
     address.startsWith("169.254.") ||
@@ -35,7 +35,7 @@ function isPrivateLanIpv4(address: string): boolean {
   return false;
 }
 
-function isValidIpv4(address: string): boolean {
+export function isValidIpv4(address: string): boolean {
   const match = address.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (!match) {
     return false;
@@ -91,7 +91,7 @@ export function filterLanIpv4Addresses(
     if (leftPrivate !== rightPrivate) {
       return leftPrivate - rightPrivate;
     }
-    return left.localeCompare(right);
+    return left < right ? -1 : left > right ? 1 : 0;
   });
 }
 
