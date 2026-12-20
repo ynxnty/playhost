@@ -24,7 +24,7 @@ rule:
     - any:
         - kind: string
         - kind: template_string
-      regex: "(?:https?://[^'\"`\\s]*\\.local\\b|\\.local(?::|/))"
+      regex: "\\.local(?::|/|$|['\"`])"
 ---
 id: R0011-1-single-discovery-url-builder-tsx
 language: Tsx
@@ -51,4 +51,19 @@ rule:
     - any:
         - kind: string
         - kind: template_string
-      regex: "(?:https?://[^'\"`\\s]*\\.local\\b|\\.local(?::|/))"
+      regex: "\\.local(?::|/|$|['\"`])"
+---
+id: R0011-1-discovery-url-no-pin-or-cookie
+language: TypeScript
+severity: error
+message: "R0011-1: Discovery URL builder must not attach query params, PIN, or device cookie values"
+files:
+  - "packages/host/src/discovery/url.ts"
+rule:
+  any:
+    - kind: property_identifier
+      regex: "^searchParams$"
+    - any:
+        - kind: string
+        - kind: template_string
+      regex: "(\\?pin=|&pin=|playhost_device)"

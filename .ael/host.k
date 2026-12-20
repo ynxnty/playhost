@@ -106,7 +106,7 @@ ael.Component("host_discovery") {
         ael.Forbid(ref.component("ext_node_fs")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("ext_bun_runtime")) {per = [ref.decision("bun_hono_runtime")]},
     ]
-    preserves = [ref.invariant("qr_url_no_pin_or_cookie"), ref.invariant("qr_loopback_only")]
+    preserves = [ref.invariant("qr_url_no_pin_or_cookie")]
 }
 
 ael.Component("host_http") {
@@ -126,6 +126,7 @@ ael.Component("host_http") {
         ael.Forbid(ref.component("ext_node_fs")) {per = [ref.decision("host_layering")]},
         ael.Forbid(ref.component("ext_bun_runtime")) {per = [ref.decision("bun_hono_runtime")]},
     ]
+    preserves = [ref.invariant("qr_loopback_only")]
 }
 
 impl.Bind(ref.component("host_runtime")) {owns = [impl.glob("packages/host/src/runtime/**")]}
@@ -218,7 +219,7 @@ ael.Invariant("qr_loopback_only") {
     title = "QR discovery endpoint is loopback-only"
     statement = "The discovery endpoint returning the QR code and Bonjour URL responds only to loopback socket addresses."
     category = "security"
-    scope = [ref.component("host_discovery"), ref.component("host_http")]
+    scope = [ref.component("host_http")]
 }
 
 # Bound invariants and code anchors.
