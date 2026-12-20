@@ -37,6 +37,13 @@ const app = http.createHostApp({
   libraryService,
   deliveryService,
   savesService,
+  registerRoutes: (hostApp) => {
+    hostApp.get("/", (c) =>
+      c.html(
+        "<!doctype html><html lang='ja'><head><meta charset='utf-8'><title>PlayHost Library</title></head><body><main id='playhost-library-placeholder'>Library</main></body></html>",
+      ),
+    );
+  },
 });
 
 const server = runtime.startHostServer({
