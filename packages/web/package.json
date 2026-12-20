@@ -29,6 +29,6 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "check:fsd": "steiger ./src"
+    "check:fsd": "bun --bun ./node_modules/.bin/steiger ./src"
   }
 }
