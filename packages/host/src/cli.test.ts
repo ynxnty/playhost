@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -105,12 +111,65 @@ describe("playhost CLI", () => {
       CliUsageError,
     );
     expect(() => parseCliArgs(["launchd", "bogus"])).toThrow(CliUsageError);
+    expect(parseCliArgs(["serve", "--log-file", "/tmp/playhost.log"])).toEqual({
+      command: "serve",
+      host: DEFAULT_HOST,
+      port: DEFAULT_PORT,
+      logFile: "/tmp/playhost.log",
+    });
+    expect(
+      parseCliArgs([
+        "autostart",
+        "install",
+        "--port",
+        "4567",
+        "--show-console",
+        "--no-load",
+      ]),
+    ).toEqual({
+      command: "autostart-install",
+      host: DEFAULT_HOST,
+      port: 4567,
+      hidden: false,
+      load: false,
+    });
+    expect(
+      parseCliArgs(["task", "install", "--xml-dir=/tmp/tasks", "--no-load"]),
+    ).toEqual({
+      command: "task-install",
+      host: DEFAULT_HOST,
+      port: DEFAULT_PORT,
+      xmlDir: "/tmp/tasks",
+      hidden: true,
+      load: false,
+    });
+    expect(parseCliArgs(["task", "status", "--xml-dir", "/tmp/tasks"])).toEqual(
+      {
+        command: "task-status",
+        xmlDir: "/tmp/tasks",
+      },
+    );
+    expect(
+      parseCliArgs([
+        "task",
+        "uninstall",
+        "--xml-dir",
+        "/tmp/tasks",
+        "--no-load",
+      ]),
+    ).toEqual({
+      command: "task-uninstall",
+      xmlDir: "/tmp/tasks",
+      load: false,
+    });
+    expect(() => parseCliArgs(["autostart", "bogus"])).toThrow(CliUsageError);
   });
 
   test("starts host via startPlayhostServe using embedded assets and serves all routes", async () => {
     const root = makeTempDir("serve");
     const dataDir = join(root, "data");
     const dropFolder = join(root, "games");
+    const logFile = join(root, "logs", "playhost.log");
     const lines: string[] = [];
     const enc = new TextEncoder();
 
@@ -119,6 +178,7 @@ describe("playhost CLI", () => {
       port: 0,
       dataDir,
       dropFolder,
+      logFile,
       embeddedAssets: {
         compatBundle: enc.encode("/* compat */"),
         webAssets: new Map([
@@ -134,6 +194,8 @@ describe("playhost CLI", () => {
       expect(handle.pin).toMatch(/^\d{6}$/);
       expect(lines.join("\n")).toContain(handle.bonjourUrl);
       expect(lines.join("\n")).toContain(handle.pin);
+      expect(existsSync(logFile)).toBe(true);
+      expect(readFileSync(logFile, "utf8")).toContain(handle.pin);
 
       const base = `http://127.0.0.1:${handle.port}`;
       const rootRes = await fetch(`${base}/`);
@@ -230,5 +292,126 @@ describe("playhost CLI", () => {
       ),
     ).toBe(0);
     expect(existsSync(plistPath)).toBe(false);
+
+    // Windows Task Scheduler subcommand lifecycle with --no-load.
+    const xmlDir = join(root, "tasks");
+    out.length = 0;
+    expect(
+      await runCli(
+        [
+          "task",
+          "install",
+          "--no-load",
+          "--xml-dir",
+          xmlDir,
+          "--data-dir",
+          dataDir,
+          "--port",
+          "3456",
+          "--binary",
+          "C:\\playhost\\playhost.exe",
+        ],
+        {
+          stdout: (l) => out.push(l),
+          stderr: (l) => err.push(l),
+        },
+      ),
+    ).toBe(0);
+    const xmlPath = join(xmlDir, "playhost-agent.xml");
+    expect(existsSync(xmlPath)).toBe(true);
+
+    out.length = 0;
+    expect(
+      await runCli(["task", "status", "--xml-dir", xmlDir], {
+        stdout: (l) => out.push(l),
+        stderr: (l) => err.push(l),
+      }),
+    ).toBe(0);
+    expect(out.join("\n")).toContain("installed");
+
+    expect(
+      await runCli(["task", "uninstall", "--no-load", "--xml-dir", xmlDir], {
+        stdout: (l) => out.push(l),
+        stderr: (l) => err.push(l),
+      }),
+    ).toBe(0);
+    expect(existsSync(xmlPath)).toBe(false);
+
+    // Cross-platform autostart dispatches cleanly by platform.
+    expect(
+      await runCli(
+        [
+          "autostart",
+          "install",
+          "--no-load",
+          "--xml-dir",
+          xmlDir,
+          "--data-dir",
+          dataDir,
+          "--binary",
+          "C:\\playhost\\playhost.exe",
+        ],
+        {
+          platform: "win32",
+          stdout: (l) => out.push(l),
+          stderr: (l) => err.push(l),
+        },
+      ),
+    ).toBe(0);
+    expect(existsSync(xmlPath)).toBe(true);
+    expect(
+      await runCli(
+        ["autostart", "uninstall", "--no-load", "--xml-dir", xmlDir],
+        {
+          platform: "win32",
+          stdout: (l) => out.push(l),
+          stderr: (l) => err.push(l),
+        },
+      ),
+    ).toBe(0);
+    expect(existsSync(xmlPath)).toBe(false);
+
+    expect(
+      await runCli(
+        [
+          "autostart",
+          "install",
+          "--no-load",
+          "--plist-dir",
+          plistDir,
+          "--data-dir",
+          dataDir,
+          "--binary",
+          "/usr/local/bin/playhost",
+        ],
+        {
+          platform: "darwin",
+          stdout: (l) => out.push(l),
+          stderr: (l) => err.push(l),
+        },
+      ),
+    ).toBe(0);
+    expect(existsSync(plistPath)).toBe(true);
+    expect(
+      await runCli(
+        ["autostart", "uninstall", "--no-load", "--plist-dir", plistDir],
+        {
+          platform: "darwin",
+          stdout: (l) => out.push(l),
+          stderr: (l) => err.push(l),
+        },
+      ),
+    ).toBe(0);
+    expect(existsSync(plistPath)).toBe(false);
+
+    err.length = 0;
+    expect(
+      await runCli(["autostart", "status"], {
+        platform: "linux",
+        stdout: (l) => out.push(l),
+        stderr: (l) => err.push(l),
+      }),
+    ).toBe(1);
+    expect(err.join("\n")).toContain("Windows and macOS only");
   });
 });

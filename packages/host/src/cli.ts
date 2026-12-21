@@ -8,12 +8,16 @@ import { createDiscoveryService } from "./discovery";
 import { createHostApp } from "./http";
 import { createLibraryService, startDropFolderWatcher } from "./library";
 import {
+  appendTextFile,
   getLaunchAgentStatus,
+  getWindowsTaskStatus,
   installLaunchAgent,
+  installWindowsTask,
   readHostSettings,
   resolveDataDir,
   startHostServer,
   uninstallLaunchAgent,
+  uninstallWindowsTask,
   validateDropFolder,
 } from "./runtime";
 import { createSavesService } from "./saves";
@@ -36,6 +40,7 @@ export type ParsedCliCommand =
       port: number;
       dataDir?: string;
       dropFolder?: string;
+      logFile?: string;
     }
   | {
       command: "launchd-install";
@@ -55,6 +60,53 @@ export type ParsedCliCommand =
   | {
       command: "launchd-status";
       plistDir?: string;
+    }
+  | {
+      command: "task-install";
+      host: string;
+      port: number;
+      dataDir?: string;
+      dropFolder?: string;
+      binaryPath?: string;
+      xmlDir?: string;
+      hidden: boolean;
+      load: boolean;
+    }
+  | {
+      command: "task-uninstall";
+      xmlDir?: string;
+      dataDir?: string;
+      load: boolean;
+    }
+  | {
+      command: "task-status";
+      xmlDir?: string;
+      dataDir?: string;
+    }
+  | {
+      command: "autostart-install";
+      host: string;
+      port: number;
+      dataDir?: string;
+      dropFolder?: string;
+      binaryPath?: string;
+      plistDir?: string;
+      xmlDir?: string;
+      hidden: boolean;
+      load: boolean;
+    }
+  | {
+      command: "autostart-uninstall";
+      plistDir?: string;
+      xmlDir?: string;
+      dataDir?: string;
+      load: boolean;
+    }
+  | {
+      command: "autostart-status";
+      plistDir?: string;
+      xmlDir?: string;
+      dataDir?: string;
     };
 
 export interface ServeHandle {
@@ -73,6 +125,7 @@ export interface StartPlayhostServeOptions {
   port?: number;
   dataDir?: string;
   dropFolder?: string;
+  logFile?: string;
   compatBundlePath?: string;
   webDistDir?: string;
   embeddedAssets?: EmbeddedStaticAssets;
@@ -86,6 +139,7 @@ export interface RunCliOptions {
   stdout?: (line: string) => void;
   stderr?: (line: string) => void;
   registerSignalHandlers?: boolean;
+  platform?: NodeJS.Platform;
   onServeStarted?: (handle: ServeHandle) => void;
 }
 
@@ -132,17 +186,19 @@ function flagNameOf(token: string): string {
 export function formatCliHelp(): string {
   return [
     "使い方:",
-    "  playhost serve [--host <ホスト>] [--port <ポート>] [--data-dir <dir>] [--drop-folder <dir>]",
-    "  playhost launchd install [--host <ホスト>] [--port <ポート>] [--data-dir <dir>] [--drop-folder <dir>] [--binary <path>] [--plist-dir <dir>] [--no-load]",
-    "  playhost launchd uninstall [--plist-dir <dir>] [--no-load]",
-    "  playhost launchd status [--plist-dir <dir>]",
+    "  playhost serve [--host <ホスト>] [--port <ポート>] [--data-dir <dir>] [--drop-folder <dir>] [--log-file <file>]",
+    "  playhost autostart install [--host <ホスト>] [--port <ポート>] [--data-dir <dir>] [--drop-folder <dir>] [--binary <path>] [--show-console] [--no-load]",
+    "  playhost autostart uninstall [--data-dir <dir>] [--no-load]",
+    "  playhost autostart status [--data-dir <dir>]",
+    "  playhost task install|uninstall|status ...     （Windows タスクスケジューラ）",
+    "  playhost launchd install|uninstall|status ...  （macOS launchd）",
     "  playhost help",
     "",
     "説明:",
-    `  serve               ホストを起動し、ライブラリとゲームを LAN に配信します（既定: ${DEFAULT_HOST}:${DEFAULT_PORT}）`,
-    "  launchd install     ログイン時に自動起動する LaunchAgent を登録します（macOS）",
-    "  launchd uninstall   LaunchAgent の登録を解除して plist を削除します",
-    "  launchd status      LaunchAgent の登録状態を表示します",
+    `  serve                ホストを起動し、ライブラリとゲームを LAN に配信します（既定: ${DEFAULT_HOST}:${DEFAULT_PORT}）`,
+    "  autostart install    OS に合わせてログイン時の自動起動を登録します（Windows: タスクスケジューラ非表示起動 / macOS: launchd）",
+    "  autostart uninstall  ログイン時の自動起動を解除し、設定ファイルを削除します",
+    "  autostart status     ログイン時の自動起動の登録状態を表示します",
   ].join("\n");
 }
 
@@ -160,6 +216,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
     let port = DEFAULT_PORT;
     let dataDir: string | undefined;
     let dropFolder: string | undefined;
+    let logFile: string | undefined;
 
     for (let i = 1; i < argv.length; i += 1) {
       const token = argv[i] ?? "";
@@ -191,6 +248,12 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
         i = res.nextIndex;
         continue;
       }
+      if (flag === "--log-file") {
+        const res = readFlagValue(argv, i, flag);
+        logFile = res.value;
+        i = res.nextIndex;
+        continue;
+      }
       throw new CliUsageError(`不明なオプションです: ${token}`);
     }
 
@@ -200,7 +263,221 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
       port,
       ...(dataDir !== undefined ? { dataDir } : {}),
       ...(dropFolder !== undefined ? { dropFolder } : {}),
+      ...(logFile !== undefined ? { logFile } : {}),
     };
+  }
+
+  if (first === "task" || first === "autostart") {
+    const isAutostart = first === "autostart";
+    const subcommand = argv[1];
+    if (
+      subcommand === undefined ||
+      subcommand === "help" ||
+      subcommand === "-h" ||
+      subcommand === "--help"
+    ) {
+      return { command: "help" };
+    }
+
+    if (subcommand === "install") {
+      let host = DEFAULT_HOST;
+      let port = DEFAULT_PORT;
+      let dataDir: string | undefined;
+      let dropFolder: string | undefined;
+      let binaryPath: string | undefined;
+      let plistDir: string | undefined;
+      let xmlDir: string | undefined;
+      let hidden = true;
+      let load = true;
+
+      for (let i = 2; i < argv.length; i += 1) {
+        const token = argv[i] ?? "";
+        const flag = flagNameOf(token);
+        if (flag === "--help" || flag === "-h") {
+          return { command: "help" };
+        }
+        if (flag === "--no-load") {
+          load = false;
+          continue;
+        }
+        if (flag === "--show-console") {
+          hidden = false;
+          continue;
+        }
+        if (flag === "--host") {
+          const res = readFlagValue(argv, i, flag);
+          host = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        if (flag === "--port") {
+          const res = readFlagValue(argv, i, flag);
+          port = parsePort(res.value, { allowZero: false });
+          i = res.nextIndex;
+          continue;
+        }
+        if (flag === "--data-dir") {
+          const res = readFlagValue(argv, i, flag);
+          dataDir = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        if (flag === "--drop-folder") {
+          const res = readFlagValue(argv, i, flag);
+          dropFolder = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        if (flag === "--binary") {
+          const res = readFlagValue(argv, i, flag);
+          binaryPath = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        if (flag === "--xml-dir") {
+          const res = readFlagValue(argv, i, flag);
+          xmlDir = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        if (isAutostart && flag === "--plist-dir") {
+          const res = readFlagValue(argv, i, flag);
+          plistDir = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        throw new CliUsageError(`不明なオプションです: ${token}`);
+      }
+
+      if (isAutostart) {
+        return {
+          command: "autostart-install",
+          host,
+          port,
+          hidden,
+          load,
+          ...(dataDir !== undefined ? { dataDir } : {}),
+          ...(dropFolder !== undefined ? { dropFolder } : {}),
+          ...(binaryPath !== undefined ? { binaryPath } : {}),
+          ...(plistDir !== undefined ? { plistDir } : {}),
+          ...(xmlDir !== undefined ? { xmlDir } : {}),
+        };
+      }
+      return {
+        command: "task-install",
+        host,
+        port,
+        hidden,
+        load,
+        ...(dataDir !== undefined ? { dataDir } : {}),
+        ...(dropFolder !== undefined ? { dropFolder } : {}),
+        ...(binaryPath !== undefined ? { binaryPath } : {}),
+        ...(xmlDir !== undefined ? { xmlDir } : {}),
+      };
+    }
+
+    if (subcommand === "uninstall") {
+      let plistDir: string | undefined;
+      let xmlDir: string | undefined;
+      let dataDir: string | undefined;
+      let load = true;
+
+      for (let i = 2; i < argv.length; i += 1) {
+        const token = argv[i] ?? "";
+        const flag = flagNameOf(token);
+        if (flag === "--help" || flag === "-h") {
+          return { command: "help" };
+        }
+        if (flag === "--no-load") {
+          load = false;
+          continue;
+        }
+        if (flag === "--xml-dir") {
+          const res = readFlagValue(argv, i, flag);
+          xmlDir = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        if (flag === "--data-dir") {
+          const res = readFlagValue(argv, i, flag);
+          dataDir = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        if (isAutostart && flag === "--plist-dir") {
+          const res = readFlagValue(argv, i, flag);
+          plistDir = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        throw new CliUsageError(`不明なオプションです: ${token}`);
+      }
+
+      if (isAutostart) {
+        return {
+          command: "autostart-uninstall",
+          load,
+          ...(plistDir !== undefined ? { plistDir } : {}),
+          ...(xmlDir !== undefined ? { xmlDir } : {}),
+          ...(dataDir !== undefined ? { dataDir } : {}),
+        };
+      }
+      return {
+        command: "task-uninstall",
+        load,
+        ...(xmlDir !== undefined ? { xmlDir } : {}),
+        ...(dataDir !== undefined ? { dataDir } : {}),
+      };
+    }
+
+    if (subcommand === "status") {
+      let plistDir: string | undefined;
+      let xmlDir: string | undefined;
+      let dataDir: string | undefined;
+
+      for (let i = 2; i < argv.length; i += 1) {
+        const token = argv[i] ?? "";
+        const flag = flagNameOf(token);
+        if (flag === "--help" || flag === "-h") {
+          return { command: "help" };
+        }
+        if (flag === "--xml-dir") {
+          const res = readFlagValue(argv, i, flag);
+          xmlDir = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        if (flag === "--data-dir") {
+          const res = readFlagValue(argv, i, flag);
+          dataDir = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        if (isAutostart && flag === "--plist-dir") {
+          const res = readFlagValue(argv, i, flag);
+          plistDir = res.value;
+          i = res.nextIndex;
+          continue;
+        }
+        throw new CliUsageError(`不明なオプションです: ${token}`);
+      }
+
+      if (isAutostart) {
+        return {
+          command: "autostart-status",
+          ...(plistDir !== undefined ? { plistDir } : {}),
+          ...(xmlDir !== undefined ? { xmlDir } : {}),
+          ...(dataDir !== undefined ? { dataDir } : {}),
+        };
+      }
+      return {
+        command: "task-status",
+        ...(xmlDir !== undefined ? { xmlDir } : {}),
+        ...(dataDir !== undefined ? { dataDir } : {}),
+      };
+    }
+
+    throw new CliUsageError(`不明な ${first} サブコマンドです: ${subcommand}`);
   }
 
   if (first === "launchd") {
@@ -347,8 +624,19 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliCommand {
 export async function startPlayhostServe(
   options?: StartPlayhostServeOptions,
 ): Promise<ServeHandle> {
-  const stdout =
+  const baseStdout =
     options?.stdout ?? ((line: string) => process.stdout.write(`${line}\n`));
+  const logFile = options?.logFile;
+  if (logFile) {
+    // Validate and create log file path before binding server or watcher.
+    appendTextFile(logFile, "");
+  }
+  const stdout = logFile
+    ? (line: string) => {
+        appendTextFile(logFile, `${line}\n`);
+        baseStdout(line);
+      }
+    : baseStdout;
   const hostname = options?.host ?? DEFAULT_HOST;
   const port = options?.port ?? DEFAULT_PORT;
 
@@ -477,6 +765,7 @@ export async function runCli(
         port: parsed.port,
         dataDir: parsed.dataDir,
         dropFolder: parsed.dropFolder,
+        logFile: parsed.logFile,
         compatBundlePath: options?.compatBundlePath,
         webDistDir: options?.webDistDir,
         embeddedAssets: options?.embeddedAssets,
@@ -503,6 +792,174 @@ export async function runCli(
         process.on("SIGINT", shutdown);
         process.on("SIGTERM", shutdown);
       });
+      return 0;
+    }
+
+    const platform = options?.platform ?? process.platform;
+    if (parsed.command === "autostart-install") {
+      if (platform === "win32") {
+        const result = await installWindowsTask({
+          host: parsed.host,
+          port: parsed.port,
+          dataDir: parsed.dataDir,
+          dropFolder: parsed.dropFolder,
+          binaryPath: parsed.binaryPath,
+          xmlDir: parsed.xmlDir,
+          hidden: parsed.hidden,
+          load: parsed.load,
+          platform,
+        });
+        stdout(`タスクスケジューラに登録しました: ${result.taskName}`);
+        stdout(`XML: ${result.xmlPath}`);
+        stdout(`実行ファイル: ${result.binaryPath}`);
+        stdout(`ログファイル: ${result.logFilePath}`);
+        stdout(
+          `登録状態: ${result.registered ? "registered" : "not registered"}`,
+        );
+        return 0;
+      }
+      if (platform === "darwin") {
+        const result = await installLaunchAgent({
+          host: parsed.host,
+          port: parsed.port,
+          dataDir: parsed.dataDir,
+          dropFolder: parsed.dropFolder,
+          binaryPath: parsed.binaryPath,
+          plistDir: parsed.plistDir,
+          load: parsed.load,
+          platform,
+        });
+        stdout(`launchd に登録しました: ${result.plistPath}`);
+        stdout(`実行ファイル: ${result.binaryPath}`);
+        stdout(`読み込み状態: ${result.loaded ? "loaded" : "not loaded"}`);
+        return 0;
+      }
+      throw new Error(
+        `autostart is supported on Windows and macOS only (current: ${platform})`,
+      );
+    }
+
+    if (parsed.command === "autostart-uninstall") {
+      if (platform === "win32") {
+        const result = uninstallWindowsTask({
+          xmlDir: parsed.xmlDir,
+          dataDir: parsed.dataDir,
+          load: parsed.load,
+          platform,
+        });
+        stdout(
+          result.removed
+            ? `タスクスケジューラの設定を削除しました: ${result.xmlPath}`
+            : `タスクスケジューラの設定は見つかりませんでした: ${result.xmlPath}`,
+        );
+        stdout(
+          `解除状態: ${result.unregistered ? "unregistered" : "not unregistered"}`,
+        );
+        return 0;
+      }
+      if (platform === "darwin") {
+        const result = uninstallLaunchAgent({
+          plistDir: parsed.plistDir,
+          load: parsed.load,
+          platform,
+        });
+        stdout(
+          result.removed
+            ? `launchd の設定を削除しました: ${result.plistPath}`
+            : `launchd の設定は見つかりませんでした: ${result.plistPath}`,
+        );
+        stdout(`解除状態: ${result.unloaded ? "unloaded" : "not unloaded"}`);
+        return 0;
+      }
+      throw new Error(
+        `autostart is supported on Windows and macOS only (current: ${platform})`,
+      );
+    }
+
+    if (parsed.command === "autostart-status") {
+      if (platform === "win32") {
+        const status = getWindowsTaskStatus({
+          xmlDir: parsed.xmlDir,
+          dataDir: parsed.dataDir,
+          platform,
+        });
+        stdout(`タスク名: ${status.taskName}`);
+        stdout(`XML: ${status.xmlPath}`);
+        stdout(
+          `設定ファイル: ${status.installed ? "installed" : "not installed"}`,
+        );
+        stdout(
+          `登録状態: ${status.registered ? "registered" : "not registered"}`,
+        );
+        return 0;
+      }
+      if (platform === "darwin") {
+        const status = getLaunchAgentStatus({
+          plistDir: parsed.plistDir,
+          platform,
+        });
+        stdout(`ラベル: ${status.label}`);
+        stdout(`plist: ${status.plistPath}`);
+        stdout(`登録状態: ${status.installed ? "installed" : "not installed"}`);
+        stdout(`読み込み状態: ${status.loaded ? "loaded" : "not loaded"}`);
+        return 0;
+      }
+      throw new Error(
+        `autostart is supported on Windows and macOS only (current: ${platform})`,
+      );
+    }
+
+    if (parsed.command === "task-install") {
+      const result = await installWindowsTask({
+        host: parsed.host,
+        port: parsed.port,
+        dataDir: parsed.dataDir,
+        dropFolder: parsed.dropFolder,
+        binaryPath: parsed.binaryPath,
+        xmlDir: parsed.xmlDir,
+        hidden: parsed.hidden,
+        load: parsed.load,
+      });
+      stdout(`タスクスケジューラに登録しました: ${result.taskName}`);
+      stdout(`XML: ${result.xmlPath}`);
+      stdout(`実行ファイル: ${result.binaryPath}`);
+      stdout(`ログファイル: ${result.logFilePath}`);
+      stdout(
+        `登録状態: ${result.registered ? "registered" : "not registered"}`,
+      );
+      return 0;
+    }
+
+    if (parsed.command === "task-uninstall") {
+      const result = uninstallWindowsTask({
+        xmlDir: parsed.xmlDir,
+        dataDir: parsed.dataDir,
+        load: parsed.load,
+      });
+      stdout(
+        result.removed
+          ? `タスクスケジューラの設定を削除しました: ${result.xmlPath}`
+          : `タスクスケジューラの設定は見つかりませんでした: ${result.xmlPath}`,
+      );
+      stdout(
+        `解除状態: ${result.unregistered ? "unregistered" : "not unregistered"}`,
+      );
+      return 0;
+    }
+
+    if (parsed.command === "task-status") {
+      const status = getWindowsTaskStatus({
+        xmlDir: parsed.xmlDir,
+        dataDir: parsed.dataDir,
+      });
+      stdout(`タスク名: ${status.taskName}`);
+      stdout(`XML: ${status.xmlPath}`);
+      stdout(
+        `設定ファイル: ${status.installed ? "installed" : "not installed"}`,
+      );
+      stdout(
+        `登録状態: ${status.registered ? "registered" : "not registered"}`,
+      );
       return 0;
     }
 

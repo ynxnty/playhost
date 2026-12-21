@@ -1,16 +1,44 @@
 import { existsSync, lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import {
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+  win32,
+} from "node:path";
 
 export const PLAYHOST_DATA_DIR_ENV = "PLAYHOST_DATA_DIR";
+export const WINDOWS_LOCAL_APPDATA_ENV = "LOCALAPPDATA";
 
 /**
- * Returns the fixed production data directory on macOS.
+ * Returns the fixed production data directory for the host OS.
+ * - Windows: %LOCALAPPDATA%\PlayHost (fallback: ~\AppData\Local\PlayHost)
+ * - macOS: ~/Library/Application Support/PlayHost
  * Kept module-private so all callers go through `resolveDataDir` (R0010-2).
  */
-function resolveProductionDataDir(homeDir?: string): string {
+function resolveProductionDataDir(options?: {
+  platform?: NodeJS.Platform;
+  env?: Record<string, string | undefined>;
+  homeDir?: string;
+}): string {
+  const platform = options?.platform ?? process.platform;
+  if (platform === "win32") {
+    const localAppData = options?.env?.[WINDOWS_LOCAL_APPDATA_ENV]?.trim();
+    if (localAppData && localAppData.length > 0) {
+      return win32.join(localAppData, "PlayHost");
+    }
+    return win32.join(
+      options?.homeDir ?? homedir(),
+      "AppData",
+      "Local",
+      "PlayHost",
+    );
+  }
   return join(
-    homeDir ?? homedir(),
+    options?.homeDir ?? homedir(),
     "Library",
     "Application Support",
     "PlayHost",
@@ -35,13 +63,15 @@ export function expandHomePath(inputPath: string, homeDir?: string): string {
 export function resolveDataDir(options?: {
   env?: Record<string, string | undefined>;
   overrideDir?: string;
+  platform?: NodeJS.Platform;
+  homeDir?: string;
 }): string {
   if (options?.overrideDir !== undefined) {
     const trimmed = options.overrideDir.trim();
     if (trimmed.length === 0) {
       throw new Error("overrideDir must not be empty");
     }
-    return resolve(expandHomePath(trimmed));
+    return resolve(expandHomePath(trimmed, options?.homeDir));
   }
   const envMap = options?.env ?? process.env;
   const rawEnv = envMap[PLAYHOST_DATA_DIR_ENV];
@@ -50,9 +80,13 @@ export function resolveDataDir(options?: {
     if (trimmed.length === 0) {
       throw new Error(`${PLAYHOST_DATA_DIR_ENV} must not be empty`);
     }
-    return resolve(expandHomePath(trimmed));
+    return resolve(expandHomePath(trimmed, options?.homeDir));
   }
-  return resolveProductionDataDir();
+  return resolveProductionDataDir({
+    platform: options?.platform,
+    env: envMap,
+    homeDir: options?.homeDir,
+  });
 }
 
 export function resolveDefaultDropFolder(homeDir?: string): string {
@@ -95,7 +129,9 @@ function normalizePathForComparison(targetPath: string): string {
 
   const baseReal = existsSync(current) ? realpathSync(current) : current;
   const normalized = resolve(baseReal, ...missingSegments);
-  return process.platform === "darwin" ? normalized.toLowerCase() : normalized;
+  return process.platform === "darwin" || process.platform === "win32"
+    ? normalized.toLowerCase()
+    : normalized;
 }
 
 function isSameOrDescendant(parent: string, child: string): boolean {

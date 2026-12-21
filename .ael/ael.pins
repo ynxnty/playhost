@@ -244,6 +244,22 @@
         }
       }
     },
+    "invariant.windows_task_xml_safe": {
+      "verifier_symbols": {
+        "packages::host::src::runtime::windows-task.test::windows_task_scheduler_runtime_helpers::installs_inspects_status_and_uninstalls_task_xml_with_mocked_schtasks": {
+          "file": "packages/host/src/runtime/windows-task.test.ts",
+          "body_hash": "8bda852d9ba0f40294e08bbbd7686ec2d94bcf859f279b5749c338e1e0e4ee9b"
+        },
+        "packages::host::src::runtime::windows-task.test::windows_task_scheduler_runtime_helpers::quotes_windows_arguments_and_builds_hidden_logon_task_scheduler_xml": {
+          "file": "packages/host/src/runtime/windows-task.test.ts",
+          "body_hash": "a8627542044a3a2c7cfee31d1c40134741facf94eeb6c0069082afb9cb80752e"
+        },
+        "packages::host::src::runtime::windows-task.test::windows_task_scheduler_runtime_helpers::supports_no_load_on_non_windows_rejects_overlapping_drop_folder_and_rolls_back_on_create_failure": {
+          "file": "packages/host/src/runtime/windows-task.test.ts",
+          "body_hash": "a335939e847bbb8c9cd7b994863eee57a84d3a3c014da2e7433668410e073cb0"
+        }
+      }
+    },
     "operation.host_delivery::inject_compat_scripts": {
       "signatures": {
         "packages::host::src::delivery::inject::injectCompatScripts": {

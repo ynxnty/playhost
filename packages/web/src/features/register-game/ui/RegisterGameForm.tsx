@@ -7,6 +7,18 @@ export interface RegisterGameFormProps {
   onRegistered: () => void;
 }
 
+function normalizePastedFolderPath(input: string): string {
+  const trimmed = input.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 export function RegisterGameForm({ onRegistered }: RegisterGameFormProps) {
   const [folderPath, setFolderPath] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -17,7 +29,7 @@ export function RegisterGameForm({ onRegistered }: RegisterGameFormProps) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmed = folderPath.trim();
+    const trimmed = normalizePastedFolderPath(folderPath);
     if (trimmed.length === 0) {
       setFeedback({
         kind: "error",
@@ -64,7 +76,7 @@ export function RegisterGameForm({ onRegistered }: RegisterGameFormProps) {
           id="folder-path-input"
           name="folderPath"
           type="text"
-          placeholder="/Users/.../Games/MyGame"
+          placeholder="C:\Games\MyGame や /Users/.../Games/MyGame"
           value={folderPath}
           onChange={(event) => setFolderPath(event.target.value)}
           aria-invalid={feedback?.kind === "error"}

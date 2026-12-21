@@ -8,7 +8,13 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
-function parseOutfile(argv: readonly string[]): string {
+function parseBuildArgs(argv: readonly string[]): {
+  outfile: string;
+  target?: string;
+} {
+  let outfileArg: string | undefined;
+  let target: string | undefined;
+
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i] ?? "";
     if (token === "--outfile") {
@@ -16,17 +22,43 @@ function parseOutfile(argv: readonly string[]): string {
       if (!next || next.length === 0) {
         throw new Error("--outfile requires a path");
       }
-      return resolve(next);
+      outfileArg = next;
+      i += 1;
+      continue;
     }
     if (token.startsWith("--outfile=")) {
       const value = token.slice("--outfile=".length);
       if (value.length === 0) {
         throw new Error("--outfile requires a path");
       }
-      return resolve(value);
+      outfileArg = value;
+      continue;
     }
+    if (token === "--target") {
+      const next = argv[i + 1];
+      if (!next || next.length === 0) {
+        throw new Error("--target requires a Bun compile target");
+      }
+      target = next;
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--target=")) {
+      const value = token.slice("--target=".length);
+      if (value.length === 0) {
+        throw new Error("--target requires a Bun compile target");
+      }
+      target = value;
+      continue;
+    }
+    throw new Error(`Unknown build-bin argument: ${token}`);
   }
-  return resolve(import.meta.dir, "..", "dist", "playhost");
+
+  const defaultName = target?.includes("windows") ? "playhost.exe" : "playhost";
+  const outfile = outfileArg
+    ? resolve(outfileArg)
+    : resolve(import.meta.dir, "..", "dist", defaultName);
+  return { outfile, ...(target ? { target } : {}) };
 }
 
 function collectFiles(
@@ -77,7 +109,7 @@ process.exitCode = exitCode;
 }
 
 const repoRoot = resolve(import.meta.dir, "..");
-const outfile = parseOutfile(process.argv.slice(2));
+const { outfile, target } = parseBuildArgs(process.argv.slice(2));
 const compatBundlePath = join(
   repoRoot,
   "packages",
@@ -123,21 +155,27 @@ try {
     buildCompileEntrySource({ compatBase64, webEntries }),
     "utf8",
   );
-  const proc = Bun.spawnSync(
-    [process.execPath, "build", "--compile", entryPath, "--outfile", outfile],
-    {
-      cwd: repoRoot,
-      stdout: "inherit",
-      stderr: "inherit",
-    },
-  );
+  const buildCmd = [
+    process.execPath,
+    "build",
+    "--compile",
+    ...(target ? [`--target=${target}`] : []),
+    entryPath,
+    "--outfile",
+    outfile,
+  ];
+  const proc = Bun.spawnSync(buildCmd, {
+    cwd: repoRoot,
+    stdout: "inherit",
+    stderr: "inherit",
+  });
   if (proc.exitCode !== 0) {
     throw new Error(
       `bun build --compile failed with exit code ${proc.exitCode}`,
     );
   }
   console.log(
-    `Built standalone binary: ${outfile} (embedded compat + ${webEntries.length} web assets)`,
+    `Built standalone binary: ${outfile}${target ? ` [target=${target}]` : ""} (embedded compat + ${webEntries.length} web assets)`,
   );
 } finally {
   rmSync(entryPath, { force: true });

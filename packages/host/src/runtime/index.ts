@@ -8,8 +8,10 @@ export {
   resolveGamePatchDir,
   resolveGameSavesDir,
   resolveLibraryFilePath,
+  WINDOWS_LOCAL_APPDATA_ENV,
 } from "./data-dir";
 export {
+  appendTextFile,
   ensureDir,
   getFileMtimeIso,
   isDirectory,
@@ -23,6 +25,7 @@ export {
   resolveCanonicalPath,
   resolveContainedFile,
   watchDirectory,
+  writeBinaryFile,
   writeJsonFile,
   writeTextFile,
 } from "./fs";
@@ -62,3 +65,20 @@ export {
   validateDropFolder,
   writeHostSettings,
 } from "./settings";
+export {
+  buildWindowsTaskXml,
+  getWindowsTaskStatus,
+  type InstallWindowsTaskOptions,
+  type InstallWindowsTaskResult,
+  installWindowsTask,
+  quoteWindowsArg,
+  resolveWindowsTaskXmlPath,
+  type SchtasksResult,
+  type SchtasksRunner,
+  type UninstallWindowsTaskOptions,
+  type UninstallWindowsTaskResult,
+  uninstallWindowsTask,
+  WINDOWS_TASK_NAME,
+  type WindowsTaskStatus,
+  type WindowsTaskXmlOptions,
+} from "./windows-task";

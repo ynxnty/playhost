@@ -28,7 +28,8 @@ supersedes: ADR-0007
 
 ## 結果
 
-- 配布物は Bun で作った単一の実行ファイルにする。利用者の Mac には Node も Bun も不要になる。
+- 配布物は Bun で作った単一の実行ファイル（Windows: `playhost.exe`、macOS: `playhost`）にする。ホストにも Node も Bun も不要になる。
+- ログイン時の自動起動は、Windows ではタスクスケジューラ（コンソール非表示）、macOS では launchd を使う。
 - Playwright の E2E は、Playwright 自体が Node を前提にしているので、**CI でだけ Node で動かす**ことを許す。
 - 互換パッチ（ブラウザ側）は Bun のバンドラーで IIFE にまとめる。対象とするブラウザの水準は、実装時に決める。
 - **撤退する条件**：Bun の Node 互換性が原因で、回避できない問題が起きた場合は Node に戻す。その際はこの ADR を superseded にする。Bun 固有の API（`Bun.serve`、`Bun.file` など）は、ランタイムに依存する部分をまとめたモジュールの中に閉じ込め、戻すときの影響を小さくしておく。
