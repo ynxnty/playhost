@@ -116,11 +116,11 @@
       "verifier_symbols": {
         "packages::compat::src::nwjs::nwjs.test::compat_nwjs_mv_replacements::provides_process_nw_gui_path_os_and_read_only_http_virtual_fs": {
           "file": "packages/compat/src/nwjs/nwjs.test.ts",
-          "body_hash": "ebceec18c99849bfa8817a69d990c09250cd5bb18f0f90e2d3f34ccd56694d44"
+          "body_hash": "57e11bbcad1cbc993b1a6716f30281ec1ee6f9e4b64908df82f5967cdcf921a4"
         },
         "packages::compat::src::nwjs::nwjs.test::compat_nwjs_mz_replacements::exposes_nw_process_fs_promises_and_fs_promises_backed_by_fetch": {
           "file": "packages/compat/src/nwjs/nwjs.test.ts",
-          "body_hash": "6da14de096d346a38f017d4f7488279cba66a96541787d2c2d03198cbf9b857d"
+          "body_hash": "d7403ad0633c5f476c46da97a9c052e5410a21f0eb04984139c30aa608206bb8"
         }
       }
     },

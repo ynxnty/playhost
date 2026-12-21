@@ -50,18 +50,22 @@ describe("compat/nwjs MV replacements", () => {
     applyNwjsPatch({ gameId: "mv_01", engine: "mv" }, targetGlobal);
 
     const vRequire = targetGlobal.require as VirtualRequire;
-    const proc = targetGlobal.process as {
+    interface TestProcessStub {
       platform: string;
       mainModule: { filename: string };
       cwd: () => string;
-      on: (event: string, fn: (...args: unknown[]) => void) => unknown;
-      once: (event: string, fn: (...args: unknown[]) => void) => unknown;
-      off: (event: string, fn: (...args: unknown[]) => void) => unknown;
-      removeAllListeners: (event?: string) => unknown;
+      on: (event: string, fn: (...args: unknown[]) => void) => TestProcessStub;
+      once: (
+        event: string,
+        fn: (...args: unknown[]) => void,
+      ) => TestProcessStub;
+      off: (event: string, fn: (...args: unknown[]) => void) => TestProcessStub;
+      removeAllListeners: (event?: string) => TestProcessStub;
       emit: (event: string, ...args: unknown[]) => boolean;
       listenerCount: (event: string) => number;
       memoryUsage: () => { rss: number };
-    };
+    }
+    const proc = targetGlobal.process as TestProcessStub;
     expect(proc.platform).toBe("browser");
     expect(proc.mainModule.filename).toBe("/game/index.html");
     expect(proc.cwd()).toBe("/game");
@@ -92,7 +96,7 @@ describe("compat/nwjs MV replacements", () => {
       };
       EventEmitter: unknown;
     };
-    expect(vRequire("node:events")).toBe(eventsMod);
+    expect(vRequire("node:events") as unknown).toBe(eventsMod);
     expect(eventsMod.EventEmitter).toBe(eventsMod);
     const customEmitter = new eventsMod();
     let customVal: unknown = null;
@@ -343,7 +347,7 @@ describe("compat/nwjs MZ replacements", () => {
         };
       };
     };
-    expect(nw.process).toBe(targetGlobal.process);
+    expect(nw.process as unknown).toBe(targetGlobal.process);
     expect(typeof nw.process?.on).toBe("function");
     expect(typeof nw.App?.on).toBe("function");
     const mzWin = nw.Window?.get();
