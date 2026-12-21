@@ -52,8 +52,49 @@ describe("compat/nwjs MV replacements", () => {
     const vRequire = targetGlobal.require as VirtualRequire;
     interface TestProcessStub {
       platform: string;
-      mainModule: { filename: string };
+      version: string;
+      argv0: string;
+      execArgv: string[];
+      release: { name: string };
+      config: { variables: Record<string, unknown> };
+      features: Record<string, boolean>;
+      allowedNodeEnvironmentFlags: Set<string>;
+      mainModule: {
+        id: string;
+        filename: string;
+        loaded: boolean;
+        exports: Record<string, unknown>;
+        children: unknown[];
+        paths: string[];
+        require?: VirtualRequire;
+      };
       cwd: () => string;
+      uptime: () => number;
+      hrtime: {
+        (previous?: [number, number]): [number, number];
+        bigint: () => bigint;
+      };
+      cpuUsage: () => { user: number; system: number };
+      resourceUsage: () => { maxRSS: number };
+      emitWarning: (msg: string) => void;
+      abort: () => void;
+      kill: (pid: number) => boolean;
+      stdin: {
+        isTTY: boolean;
+        on: (event: string, fn: (...args: unknown[]) => void) => unknown;
+      };
+      stdout: {
+        write: (s: string) => boolean;
+        isTTY: boolean;
+        columns: number;
+        rows: number;
+      };
+      stderr: {
+        write: (s: string) => boolean;
+        isTTY: boolean;
+        columns: number;
+        rows: number;
+      };
       on: (event: string, fn: (...args: unknown[]) => void) => TestProcessStub;
       once: (
         event: string,
@@ -67,9 +108,139 @@ describe("compat/nwjs MV replacements", () => {
     }
     const proc = targetGlobal.process as TestProcessStub;
     expect(proc.platform).toBe("browser");
+    expect(proc.version).toBe("v16.0.0");
+    expect(proc.argv0).toBe("playhost");
+    expect(proc.execArgv).toEqual([]);
+    expect(proc.release.name).toBe("node");
+    expect(proc.allowedNodeEnvironmentFlags).toBeInstanceOf(Set);
     expect(proc.mainModule.filename).toBe("/game/index.html");
+    expect(proc.mainModule.loaded).toBe(true);
+    expect(proc.mainModule.require).toBe(vRequire);
+    expect(proc.mainModule.require?.("fs")).toBe(vRequire("fs"));
     expect(proc.cwd()).toBe("/game");
+    expect(proc.uptime()).toBeGreaterThanOrEqual(0);
+    expect(proc.cpuUsage()).toEqual({ user: 0, system: 0 });
+    expect(proc.resourceUsage().maxRSS).toBe(0);
+    expect(proc.kill(1)).toBe(true);
+    expect(proc.stdin.isTTY).toBe(false);
+    expect(typeof proc.stdin.on).toBe("function");
+    expect(proc.stdout.columns).toBe(80);
+    expect(proc.stderr.rows).toBe(24);
     expect(proc.memoryUsage().rss).toBe(0);
+
+    // High-resolution timer (prevents "process.hrtime is not a function").
+    const t0 = proc.hrtime();
+    expect(t0).toHaveLength(2);
+    expect(t0[1]).toBeGreaterThanOrEqual(0);
+    expect(t0[1]).toBeLessThan(1_000_000_000);
+    const delta = proc.hrtime(t0);
+    expect(delta).toHaveLength(2);
+    expect(delta[0]).toBeGreaterThanOrEqual(0);
+    expect(delta[1]).toBeGreaterThanOrEqual(0);
+    expect(delta[1]).toBeLessThan(1_000_000_000);
+    const ns0 = proc.hrtime.bigint();
+    expect(typeof ns0).toBe("bigint");
+    expect(proc.hrtime.bigint() >= ns0).toBe(true);
+    // Borrow case when previous nanosecond component exceeds current.
+    const borrowDelta = proc.hrtime([t0[0] - 1, 999_999_999]);
+    expect(borrowDelta[1]).toBeGreaterThanOrEqual(0);
+    expect(borrowDelta[1]).toBeLessThan(1_000_000_000);
+
+    // process, nw.process, nw.require, global, Buffer, and setImmediate wiring.
+    expect(vRequire("process") as unknown).toBe(proc);
+    expect(vRequire("node:process") as unknown).toBe(proc);
+    const mvNw = targetGlobal.nw as {
+      process?: unknown;
+      require?: VirtualRequire;
+    };
+    expect(mvNw.process).toBe(proc);
+    expect(mvNw.require).toBe(vRequire);
+    expect(targetGlobal.global).toBe(targetGlobal);
+    expect(typeof targetGlobal.setImmediate).toBe("function");
+    expect(typeof targetGlobal.clearImmediate).toBe("function");
+
+    // CompatBuffer via globalThis.Buffer and require("buffer").
+    interface TestBufferCtor {
+      from: (
+        input: string | Uint8Array | ArrayBuffer | ArrayLike<number>,
+        enc?: string,
+      ) => Uint8Array & {
+        toString: (enc?: string, start?: number, end?: number) => string;
+        equals: (other: Uint8Array) => boolean;
+        write: (
+          str: string,
+          offset?: number,
+          length?: number,
+          enc?: string,
+        ) => number;
+      };
+      alloc: (
+        size: number,
+        fill?: string | number | Uint8Array,
+        enc?: string,
+      ) => Uint8Array & { toString: (enc?: string) => string };
+      allocUnsafe: (size: number) => Uint8Array;
+      isBuffer: (v: unknown) => boolean;
+      concat: (list: readonly Uint8Array[], totalLength?: number) => Uint8Array;
+      byteLength: (str: string, enc?: string) => number;
+    }
+    const bufMod = vRequire("buffer") as { Buffer: TestBufferCtor };
+    expect(vRequire("node:buffer")).toBe(bufMod);
+    expect(targetGlobal.Buffer as unknown).toBe(bufMod.Buffer);
+    const B = bufMod.Buffer;
+    const helloBuf = B.from("hello", "utf8");
+    expect(B.isBuffer(helloBuf)).toBe(true);
+    expect(B.isBuffer(new Uint8Array(1))).toBe(false);
+    expect(helloBuf.toString("base64")).toBe("aGVsbG8=");
+    expect(B.from("aGVsbG8=", "base64").toString("utf8")).toBe("hello");
+    expect(B.from("4869", "hex").toString("utf8")).toBe("Hi");
+    expect(helloBuf.toString("hex")).toBe("68656c6c6f");
+    expect(helloBuf.toString("utf8", 1, 4)).toBe("ell");
+    expect(B.from([0x41, 0x42]).toString("latin1")).toBe("AB");
+    expect(helloBuf.equals(B.from("hello"))).toBe(true);
+    expect(helloBuf.equals(B.from("world"))).toBe(false);
+    const filled = B.alloc(4, "ab");
+    expect(filled.toString("utf8")).toBe("abab");
+    expect(B.allocUnsafe(3).byteLength).toBe(3);
+    expect(B.concat([B.from("a"), B.from("bc")]).length).toBe(3);
+    expect(B.byteLength("あ", "utf8")).toBe(3);
+    expect(helloBuf.write("X", 0, 1, "utf8")).toBe(1);
+    expect(helloBuf.toString("utf8")).toBe("Xello");
+
+    // util and url module stubs.
+    const utilMod = vRequire("util") as {
+      format: (fmt: string, ...args: unknown[]) => string;
+      inspect: (v: unknown) => string;
+      types: { isUint8Array: (v: unknown) => boolean };
+    };
+    expect(vRequire("node:util")).toBe(utilMod);
+    expect(utilMod.format("%s=%d%%", "x", 42.9)).toBe("x=42%");
+    expect(utilMod.inspect(123)).toBe("123");
+    expect(utilMod.types.isUint8Array(helloBuf)).toBe(true);
+
+    const urlMod = vRequire("url") as {
+      parse: (s: string) => { pathname: string; query: string };
+      format: (o: {
+        href?: string;
+        protocol?: string;
+        host?: string;
+        pathname?: string;
+      }) => string;
+      fileURLToPath: (u: string) => string;
+      pathToFileURL: (p: string) => URL;
+    };
+    expect(vRequire("node:url")).toBe(urlMod);
+    expect(urlMod.parse("/a/b?c=1").pathname).toBe("/a/b");
+    expect(urlMod.parse("/a/b?c=1").query).toBe("c=1");
+    expect(
+      urlMod.format({ protocol: "http:", host: "example.com", pathname: "/x" }),
+    ).toBe("http://example.com/x");
+    expect(urlMod.fileURLToPath("file:///game/data/a%20b.json")).toBe(
+      "/game/data/a b.json",
+    );
+    expect(urlMod.pathToFileURL("/game/index.html").href).toBe(
+      "file:///game/index.html",
+    );
 
     // EventEmitter behavior on process (prevents "process.on is not a function").
     const seen: unknown[] = [];
@@ -165,8 +336,27 @@ describe("compat/nwjs MV replacements", () => {
     expect(p.dirname("/game/data/System.json")).toBe("/game/data");
     expect(p.extname("/game/data/System.json")).toBe(".json");
 
-    const os = vRequire("node:os") as { platform: () => string; EOL: string };
+    const os = vRequire("node:os") as {
+      platform: () => string;
+      arch: () => string;
+      endianness: () => string;
+      hostname: () => string;
+      freemem: () => number;
+      totalmem: () => number;
+      cpus: () => unknown[];
+      networkInterfaces: () => Record<string, unknown[]>;
+      userInfo: () => { username: string; homedir: string };
+      EOL: string;
+    };
     expect(os.platform()).toBe("browser");
+    expect(os.arch()).toBe("x64");
+    expect(os.endianness()).toBe("LE");
+    expect(os.hostname()).toBe("browser");
+    expect(os.freemem()).toBe(0);
+    expect(os.totalmem()).toBe(0);
+    expect(os.cpus()).toEqual([]);
+    expect(os.networkInterfaces()).toEqual({});
+    expect(os.userInfo().username).toBe("player");
     expect(os.EOL).toBe("\n");
 
     const gui = vRequire("nw.gui") as {
