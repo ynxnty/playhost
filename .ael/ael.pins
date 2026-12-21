@@ -116,7 +116,7 @@
       "verifier_symbols": {
         "packages::compat::src::nwjs::nwjs.test::compat_nwjs_mv_replacements::provides_process_nw_gui_path_os_and_read_only_http_virtual_fs": {
           "file": "packages/compat/src/nwjs/nwjs.test.ts",
-          "body_hash": "57e11bbcad1cbc993b1a6716f30281ec1ee6f9e4b64908df82f5967cdcf921a4"
+          "body_hash": "5adc84bd425612937acf85257b4bd2c3305cd3b82247145509fe237ecbd5e239"
         },
         "packages::compat::src::nwjs::nwjs.test::compat_nwjs_mz_replacements::exposes_nw_process_fs_promises_and_fs_promises_backed_by_fetch": {
           "file": "packages/compat/src/nwjs/nwjs.test.ts",

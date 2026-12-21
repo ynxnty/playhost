@@ -162,6 +162,14 @@ test.describe("compat/nwjs plugin compatibility E2E (Issue #5)", () => {
   var ee = new events.EventEmitter();
   ee.on("ok", function() { emitterOk = true; });
   ee.emit("ok");
+  var t0 = process.hrtime();
+  var tDelta = process.hrtime(t0);
+  var tBig = process.hrtime.bigint();
+  var hrtimeOk = Array.isArray(t0) && t0.length === 2 && Array.isArray(tDelta) && tDelta[0] >= 0 && tDelta[1] >= 0 && typeof tBig === "bigint";
+  var processVersionOk = typeof process.version === "string" && process.version.length > 0;
+  var mainModulePath = process.mainModule.require("path");
+  var mainModuleRequireOk = mainModulePath === path;
+  var bufferBase64 = Buffer.from("ok", "utf8").toString("base64");
   var base = path.dirname(process.mainModule.filename);
   var systemPath = path.join(base, "data", "System.json");
   var systemExists = fs.existsSync(systemPath);
@@ -192,6 +200,10 @@ test.describe("compat/nwjs plugin compatibility E2E (Issue #5)", () => {
     processEventOk: processEventOk,
     winEventOk: winEventOk,
     emitterOk: emitterOk,
+    hrtimeOk: hrtimeOk,
+    processVersionOk: processVersionOk,
+    mainModuleRequireOk: mainModuleRequireOk,
+    bufferBase64: bufferBase64,
     unsupportedThrew: unsupportedThrew
   };
 })();
@@ -258,6 +270,10 @@ test.describe("compat/nwjs plugin compatibility E2E (Issue #5)", () => {
     expect(pluginResult.processEventOk).toBe(true);
     expect(pluginResult.winEventOk).toBe(true);
     expect(pluginResult.emitterOk).toBe(true);
+    expect(pluginResult.hrtimeOk).toBe(true);
+    expect(pluginResult.processVersionOk).toBe(true);
+    expect(pluginResult.mainModuleRequireOk).toBe(true);
+    expect(pluginResult.bufferBase64).toBe("b2s=");
     expect(pluginResult.unsupportedThrew).toBe(true);
 
     // Even with Utils.isNwjs() === true, saves still go to the host and never touch browser storage or game folder.
