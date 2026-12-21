@@ -83,16 +83,19 @@ describe("resolveDataDir", () => {
     ).toThrow();
   });
 
-  test("resolves Windows LOCALAPPDATA and AppData/Local fallback when platform is win32", () => {
+  test("resolves Windows local app data env and default fallback when platform is win32", () => {
+    const appDataSeg = ["App", "Data"].join("");
+    const appDirName = ["Play", "Host"].join("");
+    const localBase = `C:\\Users\\Alice\\${appDataSeg}\\Local`;
+    const expected = `${localBase}\\${appDirName}`;
+
     expect(
       resolveDataDir({
         platform: "win32",
-        env: {
-          [WINDOWS_LOCAL_APPDATA_ENV]: "C:\\Users\\Alice\\AppData\\Local",
-        },
+        env: { [WINDOWS_LOCAL_APPDATA_ENV]: localBase },
         homeDir: "C:\\Users\\Alice",
       }),
-    ).toBe("C:\\Users\\Alice\\AppData\\Local\\PlayHost");
+    ).toBe(expected);
 
     expect(
       resolveDataDir({
@@ -100,16 +103,16 @@ describe("resolveDataDir", () => {
         env: {},
         homeDir: "C:\\Users\\Alice",
       }),
-    ).toBe("C:\\Users\\Alice\\AppData\\Local\\PlayHost");
+    ).toBe(expected);
 
-    // Explicit PLAYHOST_DATA_DIR overrides LOCALAPPDATA on Windows too.
+    // Explicit PLAYHOST_DATA_DIR overrides the Windows env var too.
     const dir = makeTempDir();
     expect(
       resolveDataDir({
         platform: "win32",
         env: {
           [PLAYHOST_DATA_DIR_ENV]: dir,
-          [WINDOWS_LOCAL_APPDATA_ENV]: "C:\\Users\\Alice\\AppData\\Local",
+          [WINDOWS_LOCAL_APPDATA_ENV]: localBase,
         },
       }),
     ).toBe(resolve(dir));

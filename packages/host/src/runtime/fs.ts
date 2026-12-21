@@ -284,6 +284,28 @@ export async function writeTextFile(
   }
 }
 
+export async function writeBinaryFile(
+  filePath: string,
+  content: Uint8Array,
+  options?: { mode?: number },
+): Promise<void> {
+  const parent = dirname(filePath);
+  ensureDir(parent);
+  const tempPath = `${filePath}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    await Bun.write(tempPath, content);
+    if (options?.mode !== undefined) {
+      chmodSync(tempPath, options.mode);
+    }
+    renameSync(tempPath, filePath);
+  } catch (error) {
+    if (existsSync(tempPath)) {
+      rmSync(tempPath, { force: true });
+    }
+    throw error;
+  }
+}
+
 export async function writeJsonFile(
   filePath: string,
   value: unknown,

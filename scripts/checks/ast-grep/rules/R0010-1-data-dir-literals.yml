@@ -1,7 +1,7 @@
 id: R0010-1-data-dir-literals-host
 language: TypeScript
 severity: error
-message: "R0010-1: Path literals containing 'Application Support' or 'PlayHost' may only appear in packages/host/src/runtime/data-dir.ts"
+message: "R0010-1: Path literals containing 'Application Support', 'AppData', 'LOCALAPPDATA', or 'PlayHost' may only appear in packages/host/src/runtime/data-dir.ts"
 files:
   - "packages/host/**/*.ts"
 ignores:
@@ -10,12 +10,12 @@ rule:
   any:
     - kind: string
     - kind: template_string
-  regex: "(Application Support|PlayHost)"
+  regex: "(Application Support|AppData|LOCALAPPDATA|PlayHost)"
 ---
 id: R0010-1-data-dir-literals-other-ts
 language: TypeScript
 severity: error
-message: "R0010-1: Path literals containing 'Application Support' or 'PlayHost' may only appear in packages/host/src/runtime/data-dir.ts"
+message: "R0010-1: Path literals containing 'Application Support', 'AppData', 'LOCALAPPDATA', or 'PlayHost' may only appear in packages/host/src/runtime/data-dir.ts"
 files:
   - "packages/web/**/*.ts"
   - "packages/compat/**/*.ts"
@@ -24,12 +24,12 @@ rule:
   any:
     - kind: string
     - kind: template_string
-  regex: "(Application Support|[/\\\\]PlayHost\\b|\\bPlayHost[/\\\\])"
+  regex: "(Application Support|AppData|LOCALAPPDATA|[/\\\\]PlayHost\\b|\\bPlayHost[/\\\\])"
 ---
 id: R0010-1-data-dir-literals-other-tsx
 language: Tsx
 severity: error
-message: "R0010-1: Path literals containing 'Application Support' or 'PlayHost' may only appear in packages/host/src/runtime/data-dir.ts"
+message: "R0010-1: Path literals containing 'Application Support', 'AppData', 'LOCALAPPDATA', or 'PlayHost' may only appear in packages/host/src/runtime/data-dir.ts"
 files:
   - "packages/web/**/*.tsx"
   - "packages/compat/**/*.tsx"
@@ -38,4 +38,4 @@ rule:
   any:
     - kind: string
     - kind: template_string
-  regex: "(Application Support|[/\\\\]PlayHost\\b|\\bPlayHost[/\\\\])"
+  regex: "(Application Support|AppData|LOCALAPPDATA|[/\\\\]PlayHost\\b|\\bPlayHost[/\\\\])"

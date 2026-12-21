@@ -336,5 +336,82 @@ describe("playhost CLI", () => {
       }),
     ).toBe(0);
     expect(existsSync(xmlPath)).toBe(false);
+
+    // Cross-platform autostart dispatches cleanly by platform.
+    expect(
+      await runCli(
+        [
+          "autostart",
+          "install",
+          "--no-load",
+          "--xml-dir",
+          xmlDir,
+          "--data-dir",
+          dataDir,
+          "--binary",
+          "C:\\playhost\\playhost.exe",
+        ],
+        {
+          platform: "win32",
+          stdout: (l) => out.push(l),
+          stderr: (l) => err.push(l),
+        },
+      ),
+    ).toBe(0);
+    expect(existsSync(xmlPath)).toBe(true);
+    expect(
+      await runCli(
+        ["autostart", "uninstall", "--no-load", "--xml-dir", xmlDir],
+        {
+          platform: "win32",
+          stdout: (l) => out.push(l),
+          stderr: (l) => err.push(l),
+        },
+      ),
+    ).toBe(0);
+    expect(existsSync(xmlPath)).toBe(false);
+
+    expect(
+      await runCli(
+        [
+          "autostart",
+          "install",
+          "--no-load",
+          "--plist-dir",
+          plistDir,
+          "--data-dir",
+          dataDir,
+          "--binary",
+          "/usr/local/bin/playhost",
+        ],
+        {
+          platform: "darwin",
+          stdout: (l) => out.push(l),
+          stderr: (l) => err.push(l),
+        },
+      ),
+    ).toBe(0);
+    expect(existsSync(plistPath)).toBe(true);
+    expect(
+      await runCli(
+        ["autostart", "uninstall", "--no-load", "--plist-dir", plistDir],
+        {
+          platform: "darwin",
+          stdout: (l) => out.push(l),
+          stderr: (l) => err.push(l),
+        },
+      ),
+    ).toBe(0);
+    expect(existsSync(plistPath)).toBe(false);
+
+    err.length = 0;
+    expect(
+      await runCli(["autostart", "status"], {
+        platform: "linux",
+        stdout: (l) => out.push(l),
+        stderr: (l) => err.push(l),
+      }),
+    ).toBe(1);
+    expect(err.join("\n")).toContain("Windows and macOS only");
   });
 });

@@ -6,16 +6,17 @@ import {
   PLAYHOST_DATA_DIR_ENV,
   resolveDataDir,
 } from "./data-dir";
-import { ensureDir, pathExists, readTextFile, writeTextFile } from "./fs";
-import { escapeXml, resolveCurrentBinaryPath } from "./launchd";
+import { ensureDir, pathExists, readBinaryFile, writeBinaryFile } from "./fs";
+import {
+  assertValidXmlText,
+  escapeXml,
+  resolveCurrentBinaryPath,
+} from "./launchd";
 import { validateDropFolder } from "./settings";
 
 export const WINDOWS_TASK_NAME = "playhost-agent";
 
 const SAFE_TASK_NAME_PATTERN = /^[A-Za-z0-9._-]+$/;
-const INVALID_XML_CONTROL_CHAR_PATTERN =
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentionally rejects XML 1.0 illegal control characters
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/;
 const WINDOWS_ABSOLUTE_PATH_PATTERN = /^(?:[A-Za-z]:[\\/]|\\\\)/;
 
 export interface SchtasksResult {
@@ -96,11 +97,8 @@ function assertSafeTaskName(taskName: string): string {
   return taskName;
 }
 
-function assertValidXmlText(value: string, fieldName: string): string {
-  if (INVALID_XML_CONTROL_CHAR_PATTERN.test(value)) {
-    throw new Error(`${fieldName} contains invalid XML control characters`);
-  }
-  return value;
+function encodeUtf16LeWithBom(text: string): Uint8Array {
+  return new Uint8Array(Buffer.from(`\uFEFF${text}`, "utf16le"));
 }
 
 function isAbsoluteBinaryPath(targetPath: string): boolean {
@@ -138,6 +136,7 @@ export function resolveWindowsTaskXmlPath(options?: {
   dataDir?: string;
   taskName?: string;
   homeDir?: string;
+  platform?: NodeJS.Platform;
 }): string {
   const taskName = assertSafeTaskName(options?.taskName ?? WINDOWS_TASK_NAME);
   if (options?.xmlDir) {
@@ -146,8 +145,12 @@ export function resolveWindowsTaskXmlPath(options?: {
   }
   const dataDir = resolveDataDir(
     options?.dataDir !== undefined
-      ? { overrideDir: options.dataDir, homeDir: options.homeDir }
-      : { homeDir: options?.homeDir },
+      ? {
+          overrideDir: options.dataDir,
+          homeDir: options.homeDir,
+          platform: options.platform,
+        }
+      : { homeDir: options?.homeDir, platform: options?.platform },
   );
   return join(dataDir, "launch", `${taskName}.xml`);
 }
@@ -212,13 +215,14 @@ export function buildWindowsTaskXml(options: WindowsTaskXmlOptions): string {
   const hasExplicitOrEnvDataDir =
     options.dataDir !== undefined ||
     process.env[PLAYHOST_DATA_DIR_ENV] !== undefined;
+  const trimmedDataDir = options.dataDir?.trim();
   const resolvedDataDir = assertValidXmlText(
-    options.dataDir && WINDOWS_ABSOLUTE_PATH_PATTERN.test(options.dataDir)
-      ? options.dataDir
+    trimmedDataDir && WINDOWS_ABSOLUTE_PATH_PATTERN.test(trimmedDataDir)
+      ? trimmedDataDir
       : resolveDataDir(
-          options.dataDir !== undefined
+          trimmedDataDir !== undefined
             ? {
-                overrideDir: options.dataDir,
+                overrideDir: trimmedDataDir,
                 platform,
                 homeDir: options.homeDir,
               }
@@ -244,22 +248,23 @@ export function buildWindowsTaskXml(options: WindowsTaskXmlOptions): string {
     serveArgs.push("--data-dir", resolvedDataDir);
   }
   if (options.dropFolder !== undefined) {
+    const trimmedDropFolder = options.dropFolder.trim();
     const resolvedDropFolder = assertValidXmlText(
-      WINDOWS_ABSOLUTE_PATH_PATTERN.test(options.dropFolder)
-        ? options.dropFolder
-        : resolve(expandHomePath(options.dropFolder, options.homeDir)),
+      WINDOWS_ABSOLUTE_PATH_PATTERN.test(trimmedDropFolder)
+        ? trimmedDropFolder
+        : resolve(expandHomePath(trimmedDropFolder, options.homeDir)),
       "dropFolder",
     );
     serveArgs.push("--drop-folder", resolvedDropFolder);
   }
 
   const hidden = options.hidden ?? true;
-  const command = hidden ? "conhost.exe" : binaryPath;
+  const command = hidden ? "%SystemRoot%\\System32\\conhost.exe" : binaryPath;
   const argsString = hidden
     ? `--headless ${[binaryPath, ...serveArgs].map(quoteWindowsArg).join(" ")}`
     : serveArgs.map(quoteWindowsArg).join(" ");
 
-  return `<?xml version="1.0" encoding="UTF-8"?>
+  return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <URI>\\${escapeXml(taskName)}</URI>
@@ -339,6 +344,7 @@ export async function installWindowsTask(
     dataDir: options.dataDir !== undefined ? dataDir : undefined,
     taskName,
     homeDir: options.homeDir,
+    platform,
   });
   const xml = buildWindowsTaskXml({
     binaryPath,
@@ -351,8 +357,8 @@ export async function installWindowsTask(
     hidden: options.hidden,
     platform,
   });
-  const previousXml = await readTextFile(xmlPath);
-  await writeTextFile(xmlPath, xml);
+  const previousXmlBytes = await readBinaryFile(xmlPath);
+  await writeBinaryFile(xmlPath, encodeUtf16LeWithBom(xml));
 
   let registered = false;
   if (shouldLoad) {
@@ -366,8 +372,8 @@ export async function installWindowsTask(
       "/F",
     ]);
     if (createResult.exitCode !== 0) {
-      if (previousXml !== null) {
-        await writeTextFile(xmlPath, previousXml);
+      if (previousXmlBytes !== null) {
+        await writeBinaryFile(xmlPath, previousXmlBytes);
       } else {
         rmSync(xmlPath, { force: true });
       }
@@ -407,6 +413,7 @@ export function uninstallWindowsTask(
     dataDir: options?.dataDir,
     taskName,
     homeDir: options?.homeDir,
+    platform,
   });
 
   let unregistered = false;
@@ -440,14 +447,15 @@ export function getWindowsTaskStatus(options?: {
   runSchtasks?: SchtasksRunner;
 }): WindowsTaskStatus {
   const taskName = assertSafeTaskName(options?.taskName ?? WINDOWS_TASK_NAME);
+  const platform = options?.platform ?? process.platform;
   const xmlPath = resolveWindowsTaskXmlPath({
     xmlDir: options?.xmlDir,
     dataDir: options?.dataDir,
     taskName,
     homeDir: options?.homeDir,
+    platform,
   });
   const installed = pathExists(xmlPath);
-  const platform = options?.platform ?? process.platform;
 
   let registered = false;
   if (platform === "win32") {

@@ -627,6 +627,10 @@ export async function startPlayhostServe(
   const baseStdout =
     options?.stdout ?? ((line: string) => process.stdout.write(`${line}\n`));
   const logFile = options?.logFile;
+  if (logFile) {
+    // Validate and create log file path before binding server or watcher.
+    appendTextFile(logFile, "");
+  }
   const stdout = logFile
     ? (line: string) => {
         appendTextFile(logFile, `${line}\n`);

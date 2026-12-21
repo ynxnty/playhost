@@ -34,7 +34,7 @@ function assertSafeLaunchdLabel(label: string): string {
   return label;
 }
 
-function assertValidXmlText(value: string, fieldName: string): string {
+export function assertValidXmlText(value: string, fieldName: string): string {
   if (INVALID_XML_CONTROL_CHAR_PATTERN.test(value)) {
     throw new Error(`${fieldName} contains invalid XML control characters`);
   }

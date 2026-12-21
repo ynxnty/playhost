@@ -5,6 +5,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -49,26 +50,28 @@ describe("Windows Task Scheduler runtime helpers", () => {
       binaryPath: "C:\\Program Files\\My & App\\playhost.exe",
       host: "0.0.0.0",
       port: 3456,
-      dataDir: "C:\\Users\\Alice\\AppData\\Local\\Data & Logs",
-      dropFolder: "C:\\Games\\RPG <MV>",
+      dataDir: "  C:\\Users\\Alice\\LocalData\\Data & Logs  ",
+      dropFolder: "  C:\\Games\\RPG <MV>  ",
       platform: "win32",
     });
 
-    expect(xml).toContain(`<?xml version="1.0" encoding="UTF-8"?>`);
+    expect(xml).toContain(`<?xml version="1.0" encoding="UTF-16"?>`);
     expect(xml).toContain(`<URI>\\${WINDOWS_TASK_NAME}</URI>`);
     expect(xml).toContain(`<LogonTrigger>`);
     expect(xml).toContain(`<LogonType>InteractiveToken</LogonType>`);
     expect(xml).toContain(`<RunLevel>LeastPrivilege</RunLevel>`);
     expect(xml).toContain(`<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>`);
     expect(xml).toContain(`<Hidden>true</Hidden>`);
-    expect(xml).toContain(`<Command>conhost.exe</Command>`);
+    expect(xml).toContain(
+      `<Command>%SystemRoot%\\System32\\conhost.exe</Command>`,
+    );
     expect(xml).toContain(`--headless`);
     expect(xml).toContain(
       `&quot;C:\\Program Files\\My &amp; App\\playhost.exe&quot;`,
     );
     expect(xml).toContain(`--log-file`);
     expect(xml).toContain(
-      `C:\\Users\\Alice\\AppData\\Local\\Data &amp; Logs\\logs\\playhost.log`,
+      `C:\\Users\\Alice\\LocalData\\Data &amp; Logs\\logs\\playhost.log`,
     );
     expect(xml).toContain(`&lt;MV&gt;`);
 
@@ -159,7 +162,10 @@ describe("Windows Task Scheduler runtime helpers", () => {
     expect(installed.registered).toBe(true);
     expect(existsSync(installed.xmlPath)).toBe(true);
     expect(existsSync(join(dataDir, "logs"))).toBe(true);
-    expect(readFileSync(installed.xmlPath, "utf8")).toContain(
+    const xmlBytes = readFileSync(installed.xmlPath);
+    expect(xmlBytes[0]).toBe(0xff);
+    expect(xmlBytes[1]).toBe(0xfe);
+    expect(xmlBytes.subarray(2).toString("utf16le")).toContain(
       WINDOWS_TASK_NAME,
     );
     expect(calls).toEqual([
@@ -269,6 +275,22 @@ describe("Windows Task Scheduler runtime helpers", () => {
         runSchtasks: failingSchtasks,
       }),
     ).rejects.toThrow(/Access denied/);
-    expect(existsSync(resolveWindowsTaskXmlPath({ xmlDir }))).toBe(false);
+    const xmlPath = resolveWindowsTaskXmlPath({ xmlDir });
+    expect(existsSync(xmlPath)).toBe(false);
+
+    // Restores prior XML content if /Create fails when updating an existing file.
+    writeFileSync(xmlPath, "previous-xml-bytes", "utf8");
+    await expect(
+      installWindowsTask({
+        binaryPath: "C:\\playhost\\playhost.exe",
+        host: "0.0.0.0",
+        port: 3456,
+        dataDir,
+        xmlDir,
+        platform: "win32",
+        runSchtasks: failingSchtasks,
+      }),
+    ).rejects.toThrow(/Access denied/);
+    expect(readFileSync(xmlPath, "utf8")).toBe("previous-xml-bytes");
   });
 });

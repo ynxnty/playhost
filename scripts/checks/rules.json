@@ -142,7 +142,7 @@
   "R0010-1": {
     "status": "enforced",
     "check": "ast-grep:R0010-1",
-    "description": "Application Support / PlayHost を含むパスリテラルは解決モジュール内のみ"
+    "description": "Application Support / AppData / LOCALAPPDATA / PlayHost を含むパスリテラルは解決モジュール内のみ"
   },
   "R0010-2": {
     "status": "enforced",

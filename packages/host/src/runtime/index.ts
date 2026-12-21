@@ -25,6 +25,7 @@ export {
   resolveCanonicalPath,
   resolveContainedFile,
   watchDirectory,
+  writeBinaryFile,
   writeJsonFile,
   writeTextFile,
 } from "./fs";
