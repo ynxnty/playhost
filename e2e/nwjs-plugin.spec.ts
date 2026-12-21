@@ -148,6 +148,20 @@ test.describe("compat/nwjs plugin compatibility E2E (Issue #5)", () => {
   var fs = require("fs");
   var path = require("path");
   var gui = require("nw.gui");
+  var events = require("events");
+  var processEventOk = false;
+  var winEventOk = false;
+  var emitterOk = false;
+  process.on("uncaughtException", function() {});
+  process.on("playhostCheck", function() { processEventOk = true; });
+  process.emit("playhostCheck");
+  var mainWin = gui.Window.get();
+  mainWin.on("close", function() {});
+  mainWin.on("playhostWin", function() { winEventOk = true; });
+  mainWin.emit("playhostWin");
+  var ee = new events.EventEmitter();
+  ee.on("ok", function() { emitterOk = true; });
+  ee.emit("ok");
   var base = path.dirname(process.mainModule.filename);
   var systemPath = path.join(base, "data", "System.json");
   var systemExists = fs.existsSync(systemPath);
@@ -175,6 +189,9 @@ test.describe("compat/nwjs plugin compatibility E2E (Issue #5)", () => {
     missingExists: missingExists,
     virtualWriteRead: virtualWriteRead,
     nwWindowPresent: Boolean(gui && gui.Window && gui.Window.get()),
+    processEventOk: processEventOk,
+    winEventOk: winEventOk,
+    emitterOk: emitterOk,
     unsupportedThrew: unsupportedThrew
   };
 })();
@@ -238,6 +255,9 @@ test.describe("compat/nwjs plugin compatibility E2E (Issue #5)", () => {
     expect(pluginResult.missingExists).toBe(false);
     expect(pluginResult.virtualWriteRead).toBe("ok");
     expect(pluginResult.nwWindowPresent).toBe(true);
+    expect(pluginResult.processEventOk).toBe(true);
+    expect(pluginResult.winEventOk).toBe(true);
+    expect(pluginResult.emitterOk).toBe(true);
     expect(pluginResult.unsupportedThrew).toBe(true);
 
     // Even with Utils.isNwjs() === true, saves still go to the host and never touch browser storage or game folder.

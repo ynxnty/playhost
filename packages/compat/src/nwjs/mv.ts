@@ -1,6 +1,7 @@
 import type { CompatRuntimeConfig } from "@playhost/contract";
 import { posixPath } from "./posix-path";
 import {
+  createEventsModule,
   createNwStub,
   createOsStub,
   createProcessStub,
@@ -26,6 +27,7 @@ export function applyMvNwjsPatch(
     fs: fsReplacement,
     path: posixPath,
     os: osReplacement,
+    events: createEventsModule(),
     "nw.gui": nwReplacement,
   };
 

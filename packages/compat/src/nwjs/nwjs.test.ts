@@ -50,14 +50,61 @@ describe("compat/nwjs MV replacements", () => {
     applyNwjsPatch({ gameId: "mv_01", engine: "mv" }, targetGlobal);
 
     const vRequire = targetGlobal.require as VirtualRequire;
-    const proc = targetGlobal.process as {
+    interface TestProcessStub {
       platform: string;
       mainModule: { filename: string };
       cwd: () => string;
-    };
+      on: (event: string, fn: (...args: unknown[]) => void) => TestProcessStub;
+      once: (
+        event: string,
+        fn: (...args: unknown[]) => void,
+      ) => TestProcessStub;
+      off: (event: string, fn: (...args: unknown[]) => void) => TestProcessStub;
+      removeAllListeners: (event?: string) => TestProcessStub;
+      emit: (event: string, ...args: unknown[]) => boolean;
+      listenerCount: (event: string) => number;
+      memoryUsage: () => { rss: number };
+    }
+    const proc = targetGlobal.process as TestProcessStub;
     expect(proc.platform).toBe("browser");
     expect(proc.mainModule.filename).toBe("/game/index.html");
     expect(proc.cwd()).toBe("/game");
+    expect(proc.memoryUsage().rss).toBe(0);
+
+    // EventEmitter behavior on process (prevents "process.on is not a function").
+    const seen: unknown[] = [];
+    const onMsg = (v: unknown) => seen.push(`on:${String(v)}`);
+    const onceMsg = (v: unknown) => seen.push(`once:${String(v)}`);
+    expect(proc.on("test", onMsg)).toBe(proc);
+    expect(proc.once("test", onceMsg)).toBe(proc);
+    expect(proc.listenerCount("test")).toBe(2);
+    expect(proc.emit("test", 1)).toBe(true);
+    expect(proc.emit("test", 2)).toBe(true);
+    expect(seen).toEqual(["on:1", "once:1", "on:2"]);
+    expect(proc.off("test", onMsg)).toBe(proc);
+    expect(proc.emit("test", 3)).toBe(false);
+    proc.on("a", onMsg).on("b", onMsg);
+    proc.removeAllListeners();
+    expect(proc.listenerCount("a")).toBe(0);
+    expect(proc.listenerCount("b")).toBe(0);
+
+    // require("events") and require("node:events") return EventEmitter constructor.
+    const eventsMod = vRequire("events") as unknown as {
+      new (): {
+        on: (e: string, fn: (v: unknown) => void) => unknown;
+        emit: (e: string, v: unknown) => boolean;
+      };
+      EventEmitter: unknown;
+    };
+    expect(vRequire("node:events") as unknown).toBe(eventsMod);
+    expect(eventsMod.EventEmitter).toBe(eventsMod);
+    const customEmitter = new eventsMod();
+    let customVal: unknown = null;
+    customEmitter.on("ping", (v) => {
+      customVal = v;
+    });
+    expect(customEmitter.emit("ping", "pong")).toBe(true);
+    expect(customVal).toBe("pong");
 
     const fs = vRequire("fs") as {
       existsSync: (p: string) => boolean;
@@ -286,8 +333,27 @@ describe("compat/nwjs MZ replacements", () => {
     const targetGlobal: Record<string, unknown> = { fetch: mockFetch };
     applyNwjsPatch({ gameId: "mz_01", engine: "mz" }, targetGlobal);
 
-    const nw = targetGlobal.nw as { process?: unknown };
-    expect(nw.process).toBe(targetGlobal.process);
+    const nw = targetGlobal.nw as {
+      process?: {
+        on?: (e: string, fn: () => void) => unknown;
+        emit?: (e: string) => boolean;
+      };
+      App?: { on?: (e: string, fn: () => void) => unknown };
+      Window?: {
+        get: () => {
+          on: (e: string, fn: () => void) => unknown;
+          isDevToolsOpen: () => boolean;
+          window: unknown;
+        };
+      };
+    };
+    expect(nw.process as unknown).toBe(targetGlobal.process);
+    expect(typeof nw.process?.on).toBe("function");
+    expect(typeof nw.App?.on).toBe("function");
+    const mzWin = nw.Window?.get();
+    expect(typeof mzWin?.on).toBe("function");
+    expect(mzWin?.isDevToolsOpen()).toBe(false);
+    expect(mzWin?.window).toBe(targetGlobal);
 
     const vRequire = targetGlobal.require as VirtualRequire;
     const fsp = vRequire("fs/promises") as {
